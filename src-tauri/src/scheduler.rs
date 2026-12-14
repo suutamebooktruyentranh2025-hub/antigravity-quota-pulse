@@ -5,7 +5,6 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::commands::AppState;
 use crate::host::apply_quota_refresh;
 
-pub const ACTIVE_REFRESH_TTL: Duration = Duration::from_secs(60);
 
 pub struct ActiveRefreshGate {
     state: Mutex<bool>,
@@ -170,7 +169,7 @@ pub fn start_hourly_quota_worker(app: AppHandle) {
 
     let wakeup = app.state::<AppState>().scheduler_wakeup.clone();
     std::thread::spawn(move || {
-        // Kiểm tra hạn mức ngay sau khi mở ứng dụng 2 giây nếu dữ liệu đã cũ (> TTL)
+        // Kiểm tra hạn mức sau khi mở ứng dụng 2 giây, chỉ khi dữ liệu cũ hơn chu kỳ đã chọn
         if !wakeup.wait_or_wake(Duration::from_secs(2)) {
             let enabled = app
                 .state::<AppState>()
@@ -179,7 +178,7 @@ pub fn start_hourly_quota_worker(app: AppHandle) {
                 .map(|store| store.read_auto_check_quota())
                 .unwrap_or(false);
             if should_run_background_quota_check(enabled, crate::host::any_antigravity_process_running()) {
-                refresh_current_account_if_stale(&app, ACTIVE_REFRESH_TTL);
+                refresh_current_account_if_stale(&app, auto_check_wait(&app));
             }
         }
 
@@ -197,7 +196,7 @@ fn auto_check_wait(app: &AppHandle) -> Duration {
     let state = app.state::<AppState>();
     let minutes = match state.store.lock() {
         Ok(store) => store.read_auto_check_interval_minutes(),
-        Err(_) => 10,
+        Err(_) => 60,
     };
     Duration::from_secs(minutes.saturating_mul(60))
 }

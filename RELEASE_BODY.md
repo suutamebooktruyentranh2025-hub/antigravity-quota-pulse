@@ -11,6 +11,7 @@ Phiên bản **v0.1.19** giảm số lần gọi API hạn mức và **dự đo�
   * Thanh menu và tooltip Tray (`5H ~100% (Dự đoán)`), nhãn từng tài khoản trong menu Tray và cảnh báo hạn mức thấp.
   * Đồng hồ tròn tài khoản hiện tại, thẻ lưới, danh sách, cửa sổ model, tài khoản dự phòng gợi ý chuyển nhanh và các kiểu sắp xếp.
 * **Tray tự tính lại mỗi phút** (không gọi API), giữ đếm ngược và số dự đoán luôn khớp với thời gian thực.
+* **Chu kỳ tự động kiểm tra tối thiểu 60 phút:** Cài đặt **Tự động kiểm tra hạn mức** chỉ còn các mức `60–120 phút` (mặc định `60 phút`; giá trị cũ dưới 60 tự chuyển về 60). Lần kiểm tra khi mở app chỉ chạy nếu dữ liệu đã cũ hơn chu kỳ đã chọn. Muốn số liệu mới hơn, bấm nút **Làm mới**.
 
 > Số dự đoán giả định hạn mức hồi đầy đúng giờ reset đã lưu; bấm **Làm mới** để lấy số liệu thật bất cứ lúc nào.
 

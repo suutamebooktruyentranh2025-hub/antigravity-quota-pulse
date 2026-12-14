@@ -9,11 +9,11 @@ use std::path::Path;
 
 use crate::quota::QuotaRow;
 
-const DEFAULT_AUTO_CHECK_INTERVAL_MINUTES: u64 = 10;
+const DEFAULT_AUTO_CHECK_INTERVAL_MINUTES: u64 = 60;
 
-/// Keep 10, 20, ..., 120. Anything else falls back to the 10-minute default.
+/// Keep 60, 70, ..., 120. Anything else falls back to the 60-minute default.
 pub fn normalize_auto_check_interval_minutes(minutes: u64) -> u64 {
-    if (10..=120).contains(&minutes) && minutes.is_multiple_of(10) {
+    if (60..=120).contains(&minutes) && minutes.is_multiple_of(10) {
         minutes
     } else {
         DEFAULT_AUTO_CHECK_INTERVAL_MINUTES
@@ -481,19 +481,23 @@ mod tests {
     }
 
     #[test]
-    fn auto_check_interval_keeps_multiples_of_ten_minutes() {
+    fn auto_check_interval_keeps_multiples_of_ten_minutes_from_sixty() {
         let store = temp_store();
-        assert_eq!(store.read_auto_check_interval_minutes(), 10);
-        store.write_auto_check_interval_minutes(10).unwrap();
-        assert_eq!(store.read_auto_check_interval_minutes(), 10);
+        assert_eq!(store.read_auto_check_interval_minutes(), 60);
+        store.write_auto_check_interval_minutes(60).unwrap();
+        assert_eq!(store.read_auto_check_interval_minutes(), 60);
         store.write_auto_check_interval_minutes(120).unwrap();
         assert_eq!(store.read_auto_check_interval_minutes(), 120);
-        store.write_auto_check_interval_minutes(15).unwrap();
-        assert_eq!(store.read_auto_check_interval_minutes(), 10);
+        store.write_auto_check_interval_minutes(10).unwrap();
+        assert_eq!(store.read_auto_check_interval_minutes(), 60);
+        store.write_auto_check_interval_minutes(50).unwrap();
+        assert_eq!(store.read_auto_check_interval_minutes(), 60);
+        store.write_auto_check_interval_minutes(65).unwrap();
+        assert_eq!(store.read_auto_check_interval_minutes(), 60);
         store.write_auto_check_interval_minutes(0).unwrap();
-        assert_eq!(store.read_auto_check_interval_minutes(), 10);
+        assert_eq!(store.read_auto_check_interval_minutes(), 60);
         store.write_auto_check_interval_minutes(130).unwrap();
-        assert_eq!(store.read_auto_check_interval_minutes(), 10);
+        assert_eq!(store.read_auto_check_interval_minutes(), 60);
         let _ = fs::remove_dir_all(store.root_dir());
     }
 
