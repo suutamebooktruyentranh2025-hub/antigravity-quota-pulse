@@ -650,8 +650,8 @@ export function App() {
           auto_check_interval_minutes={auto_check_interval_minutes}
           safe_mode={safe_mode}
           best_reserve={(() => {
-            const candidate = bestReserveAccount(accounts, current_account_id, "5h");
-            const percent = candidate ? minPercentForWindow(candidate, "5h") : null;
+            const candidate = bestReserveAccount(accounts, current_account_id, "5h", now_ms);
+            const percent = candidate ? minPercentForWindow(candidate, "5h", now_ms) : null;
             return candidate && percent !== null ? { account: candidate, percent } : null;
           })()}
           on_copy_email={(email) => void onCopyHeroEmail(email)}

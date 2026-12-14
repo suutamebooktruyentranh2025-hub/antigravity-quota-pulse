@@ -1079,6 +1079,7 @@ fn group_quota_rows(groups: &[SummaryGroup]) -> Vec<QuotaRow> {
     quota_rows
 }
 
+#[cfg(test)]
 pub fn has_critical_quota(quota_rows: &[QuotaRow]) -> bool {
     let rows_5h: Vec<&QuotaRow> = quota_rows
         .iter()

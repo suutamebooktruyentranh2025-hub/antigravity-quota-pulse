@@ -4,7 +4,6 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::commands::AppState;
 use crate::host::apply_quota_refresh;
-use crate::tray::account_warning_status;
 
 pub const ACTIVE_REFRESH_TTL: Duration = Duration::from_secs(60);
 
@@ -30,6 +29,7 @@ impl ActiveRefreshGate {
         Some(ActiveRefreshGuard { gate: self })
     }
 
+    #[cfg(test)]
     pub fn is_in_flight(&self) -> bool {
         self.state.lock().map(|guard| *guard).unwrap_or(false)
     }
@@ -163,7 +163,7 @@ pub fn start_hourly_quota_worker(app: AppHandle) {
             check_ide_account_change(&app_ide_watcher);
             tick = tick.wrapping_add(1);
             if tick % 4 == 0 {
-                crate::tray::refresh_tooltip(&app_ide_watcher);
+                crate::tray::refresh(&app_ide_watcher);
             }
         }
     });
@@ -329,8 +329,7 @@ fn run_active_account_refresh(app: &AppHandle, ttl: Option<Duration>) {
 
     let _ = app.emit("refreshing-account", None::<String>);
 
-    if let Ok(record) = refresh_result {
-        let _ = account_warning_status(&record);
+    if refresh_result.is_ok() {
         crate::tray::refresh(app);
         let _ = app.emit("accounts-changed", ());
     }
@@ -342,16 +341,6 @@ pub fn refresh_current_account_now(app: &AppHandle) {
 
 pub fn refresh_current_account_if_stale(app: &AppHandle, ttl: Duration) {
     run_active_account_refresh(app, Some(ttl));
-}
-
-pub fn trigger_refresh_if_stale(app: &AppHandle) {
-    if active_refresh_gate().is_in_flight() {
-        return;
-    }
-    let app = app.clone();
-    std::thread::spawn(move || {
-        refresh_current_account_if_stale(&app, ACTIVE_REFRESH_TTL);
-    });
 }
 
 #[cfg(test)]

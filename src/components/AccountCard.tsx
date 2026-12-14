@@ -56,10 +56,10 @@ export function AccountGridCard({
   on_open_models,
 }: AccountCardProps) {
   const t = (key: MessageKey, values?: Record<string, string>) => translate(locale, key, values);
-  const all_rows = rowsForWindow(account, quota_window);
-  const quota_rows = primaryRowsForWindow(account, quota_window, 4);
+  const all_rows = rowsForWindow(account, quota_window, now_ms);
+  const quota_rows = primaryRowsForWindow(account, quota_window, 4, now_ms);
   const extra_model_count = Math.max(0, all_rows.length - quota_rows.length);
-  const is_critical = is_current && isAccountCritical(account);
+  const is_critical = is_current && isAccountCritical(account, now_ms);
 
   return (
     <article className={is_current ? "bento-card current" : "bento-card"}>
@@ -158,7 +158,10 @@ export function AccountGridCard({
                   >
                     {row.model_name}
                   </span>
-                  <span className="bento-mini-pct mono">{row.percent_remaining}%</span>
+                  <span className="bento-mini-pct mono">
+                    {row.is_estimated ? "~" : ""}
+                    {row.percent_remaining}%
+                  </span>
                 </div>
                 <div className="bento-mini-track">
                   <div
@@ -166,7 +169,11 @@ export function AccountGridCard({
                     style={{ width: `${Math.max(0, Math.min(100, row.percent_remaining))}%` }}
                   />
                 </div>
-                {countdown ? (
+                {row.is_estimated ? (
+                  <div className="bento-mini-reset-line bento-mini-estimated mono" title={t("estimated_reset_tooltip")}>
+                    {t("estimated_reset_badge")}
+                  </div>
+                ) : countdown ? (
                   <div className="bento-mini-reset-line mono" title={t("resets_in", { time: countdown })}>
                     {t("resets_in_short", { time: countdown })}
                   </div>
@@ -229,10 +236,10 @@ export function AccountListRow({
   on_open_models,
 }: Omit<AccountCardProps, "relaunch_account_id" | "on_relaunch">) {
   const t = (key: MessageKey, values?: Record<string, string>) => translate(locale, key, values);
-  const all_rows = rowsForWindow(account, quota_window);
-  const quota_rows = primaryRowsForWindow(account, quota_window, 4);
+  const all_rows = rowsForWindow(account, quota_window, now_ms);
+  const quota_rows = primaryRowsForWindow(account, quota_window, 4, now_ms);
   const extra_model_count = Math.max(0, all_rows.length - quota_rows.length);
-  const is_critical = is_current && isAccountCritical(account);
+  const is_critical = is_current && isAccountCritical(account, now_ms);
   const has_warning = account.tier_downgraded || account.needs_relogin || is_critical;
 
   return (
@@ -272,7 +279,11 @@ export function AccountListRow({
             {quota_rows.map((row) => {
               const tone = quotaTone(row.percent_remaining);
               const countdown = formatResetCountdown(row.reset_at, now_ms);
-              const reset_suffix = countdown ? ` • ${t("resets_in", { time: countdown })}` : "";
+              const reset_suffix = row.is_estimated
+                ? ` • ${t("estimated_reset_tooltip")}`
+                : countdown
+                  ? ` • ${t("resets_in", { time: countdown })}`
+                  : "";
               return (
                 <div
                   key={`${row.model_name}-${row.window}`}
@@ -284,8 +295,15 @@ export function AccountListRow({
                   }
                 >
                   <span className="compact-quota-name">{row.model_name}</span>
-                  <span className="compact-quota-pct mono">{row.percent_remaining}%</span>
-                  {countdown ? <span className="compact-quota-reset mono">· {countdown}</span> : null}
+                  <span className="compact-quota-pct mono">
+                    {row.is_estimated ? "~" : ""}
+                    {row.percent_remaining}%
+                  </span>
+                  {row.is_estimated ? (
+                    <span className="compact-quota-reset mono">· {t("estimated_reset_badge")}</span>
+                  ) : countdown ? (
+                    <span className="compact-quota-reset mono">· {countdown}</span>
+                  ) : null}
                 </div>
               );
             })}

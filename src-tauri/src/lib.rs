@@ -11,7 +11,7 @@ mod scheduler;
 mod updater;
 mod notify;
 
-use tauri::{Manager, WindowEvent};
+use tauri::WindowEvent;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -22,15 +22,11 @@ pub fn run() {
             scheduler::start_hourly_quota_worker(app.handle().clone());
             Ok(())
         })
-        .on_window_event(|window, event| match event {
-            WindowEvent::CloseRequested { api, .. } => {
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
             }
-            WindowEvent::Focused(true) if window.label() == "main" => {
-                scheduler::trigger_refresh_if_stale(window.app_handle());
-            }
-            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             commands::list_accounts,

@@ -12,12 +12,14 @@ export interface QuotaRow {
   pool_group?: string | null;
   is_primary?: boolean;
   disabled?: boolean;
+  is_estimated?: boolean;
 }
 
 export interface QuotaPoolGroup {
   pool_name: string;
   percent_remaining: number;
   reset_at: string;
+  is_estimated?: boolean;
   rows: QuotaRow[];
 }
 
@@ -91,8 +93,8 @@ export function visibleAccounts(
   });
 }
 
-function accountQuotaScore(account: AccountRecord, quota_window: QuotaWindow): number {
-  const rows = rowsForWindow(account, quota_window);
+function accountQuotaScore(account: AccountRecord, quota_window: QuotaWindow, now_ms?: number): number {
+  const rows = rowsForWindow(account, quota_window, now_ms);
   if (rows.length === 0) {
     return -1;
   }
@@ -101,7 +103,7 @@ function accountQuotaScore(account: AccountRecord, quota_window: QuotaWindow): n
 }
 
 function earliestResetMs(account: AccountRecord, quota_window: QuotaWindow, now_ms: number): number {
-  const rows = rowsForWindow(account, quota_window);
+  const rows = rowsForWindow(account, quota_window, now_ms);
   let earliest = Number.POSITIVE_INFINITY;
   for (const row of rows) {
     if (!row.reset_at) {
@@ -128,7 +130,8 @@ export function sortAccounts(
   indexed.sort((a, b) => {
     if (sort_mode === "quota_desc") {
       const diff =
-        accountQuotaScore(b.account, quota_window) - accountQuotaScore(a.account, quota_window);
+        accountQuotaScore(b.account, quota_window, now_ms) -
+        accountQuotaScore(a.account, quota_window, now_ms);
       if (diff !== 0) {
         return diff;
       }
@@ -166,8 +169,24 @@ export function quotaTone(percent_remaining: number): QuotaTone {
   return "error";
 }
 
-export function rowsForWindow(account: AccountRecord, quota_window: QuotaWindow): QuotaRow[] {
-  return account.quota.filter((row) => !row.disabled && row.window === quota_window);
+export function resolveQuotaRow(row: QuotaRow, now_ms: number): QuotaRow {
+  if (row.disabled || row.window !== "5h" || row.percent_remaining >= 100) {
+    return row;
+  }
+  const reset_ms = Date.parse(row.reset_at);
+  if (Number.isNaN(reset_ms) || reset_ms <= 0 || reset_ms > now_ms) {
+    return row;
+  }
+  return { ...row, percent_remaining: 100, reset_at: "", is_estimated: true };
+}
+
+export function rowsForWindow(
+  account: AccountRecord,
+  quota_window: QuotaWindow,
+  now_ms?: number,
+): QuotaRow[] {
+  const rows = account.quota.filter((row) => !row.disabled && row.window === quota_window);
+  return now_ms === undefined ? rows : rows.map((row) => resolveQuotaRow(row, now_ms));
 }
 
 export function lockedModelsForAccount(account: AccountRecord): QuotaRow[] {
@@ -178,8 +197,9 @@ export function primaryRowsForWindow(
   account: AccountRecord,
   quota_window: QuotaWindow,
   max_count = 4,
+  now_ms?: number,
 ): QuotaRow[] {
-  const rows = rowsForWindow(account, quota_window);
+  const rows = rowsForWindow(account, quota_window, now_ms);
   const flagged = rows.filter((row) => row.is_primary);
   if (flagged.length > 0) {
     return flagged.slice(0, max_count);
@@ -195,13 +215,26 @@ export function groupQuotaByPool(rows: QuotaRow[], fallback_pool_name: string): 
     const pool_name = row.pool_group?.trim() || fallback_pool_name;
     const existing_idx = index_by_name.get(pool_name);
     if (existing_idx !== undefined) {
-      groups[existing_idx].rows.push(row);
+      const group = groups[existing_idx];
+      group.rows.push(row);
+      if (row.percent_remaining < group.percent_remaining) {
+        group.percent_remaining = row.percent_remaining;
+        group.is_estimated = row.is_estimated;
+      } else if (row.percent_remaining === group.percent_remaining) {
+        group.is_estimated = group.is_estimated || row.is_estimated;
+      }
+      const row_ms = Date.parse(row.reset_at);
+      const group_ms = Date.parse(group.reset_at);
+      if (!Number.isNaN(row_ms) && row_ms > 0 && (Number.isNaN(group_ms) || group_ms <= 0 || row_ms < group_ms)) {
+        group.reset_at = row.reset_at;
+      }
     } else {
       index_by_name.set(pool_name, groups.length);
       groups.push({
         pool_name,
         percent_remaining: row.percent_remaining,
         reset_at: row.reset_at,
+        is_estimated: row.is_estimated,
         rows: [row],
       });
     }
@@ -210,8 +243,8 @@ export function groupQuotaByPool(rows: QuotaRow[], fallback_pool_name: string): 
   return groups;
 }
 
-export function isAccountCritical(account: AccountRecord): boolean {
-  const rows_5h = account.quota.filter((q) => !q.disabled && q.window === "5h");
+export function isAccountCritical(account: AccountRecord, now_ms?: number): boolean {
+  const rows_5h = rowsForWindow(account, "5h", now_ms);
   if (rows_5h.length === 0) {
     return false;
   }
@@ -261,8 +294,12 @@ export function formatResetLabel(
   };
 }
 
-export function minPercentForWindow(account: AccountRecord, window: QuotaWindow = "5h"): number | null {
-  const rows = rowsForWindow(account, window);
+export function minPercentForWindow(
+  account: AccountRecord,
+  window: QuotaWindow = "5h",
+  now_ms?: number,
+): number | null {
+  const rows = rowsForWindow(account, window, now_ms);
   if (rows.length === 0) {
     return null;
   }
@@ -281,11 +318,12 @@ export function bestReserveAccount(
   accounts: AccountRecord[],
   current_id: string | null,
   window: QuotaWindow = "5h",
+  now_ms?: number,
 ): AccountRecord | null {
   const candidates = accounts
     .filter((account) => account.id !== current_id && !account.needs_relogin)
     .map((account) => {
-      const rows = rowsForWindow(account, window);
+      const rows = rowsForWindow(account, window, now_ms);
       if (rows.length === 0) {
         return null;
       }

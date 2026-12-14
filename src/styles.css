@@ -645,6 +645,10 @@ button, input { font: inherit; }
   line-height: 1.25;
   color: var(--muted);
 }
+.bento-mini-estimated {
+  font-style: italic;
+  color: var(--accent);
+}
 .bento-mini-bar.success .bento-mini-pct { color: #34d399; }
 .bento-mini-bar.warning .bento-mini-pct { color: #fbbf24; }
 .bento-mini-bar.error .bento-mini-pct { color: #fb7185; }

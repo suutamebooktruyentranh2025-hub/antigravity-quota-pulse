@@ -56,11 +56,11 @@ export function ActiveHeroSection({
 }: ActiveHeroSectionProps) {
   const t = (key: Parameters<typeof translate>[1], values?: Record<string, string>) =>
     translate(locale, key, values);
-  const current_rows = current_account ? rowsForWindow(current_account, quota_window) : [];
+  const current_rows = current_account ? rowsForWindow(current_account, quota_window, now_ms) : [];
   const current_primary_rows = current_account
-    ? primaryRowsForWindow(current_account, quota_window, 4)
+    ? primaryRowsForWindow(current_account, quota_window, 4, now_ms)
     : [];
-  const is_current_critical = current_account ? isAccountCritical(current_account) : false;
+  const is_current_critical = current_account ? isAccountCritical(current_account, now_ms) : false;
   const has_current_health_warning = current_account
     ? current_account.tier_downgraded || current_account.needs_relogin || is_current_critical
     : false;
@@ -176,9 +176,11 @@ export function ActiveHeroSection({
               <div className="bento-gauges-row">
                 {current_primary_rows.map((row) => {
                   const reset_status = formatResetLabel(row.reset_at, now_ms, t("quota_ready"));
-                  const reset_text = reset_status.is_countdown
-                    ? t("resets_in_short", { time: reset_status.text })
-                    : reset_status.text;
+                  const reset_text = row.is_estimated
+                    ? t("estimated_reset_badge")
+                    : reset_status.is_countdown
+                      ? t("resets_in_short", { time: reset_status.text })
+                      : reset_status.text;
                   return (
                     <CircularGauge
                       key={`bento-hero-${row.model_name}-${row.window}-${row.reset_at}`}
@@ -187,6 +189,8 @@ export function ActiveHeroSection({
                       reset_text={reset_text}
                       window_label={row.window === "5h" ? "5H" : t("week")}
                       pool_group={row.pool_group}
+                      is_estimated={row.is_estimated}
+                      estimated_tooltip={row.is_estimated ? t("estimated_reset_tooltip") : undefined}
                     />
                   );
                 })}

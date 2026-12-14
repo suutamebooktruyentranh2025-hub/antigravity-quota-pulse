@@ -26,7 +26,7 @@ export function ModelsModal({
 }: ModelsModalProps) {
   const t = (key: Parameters<typeof translate>[1], values?: Record<string, string>) =>
     translate(locale, key, values);
-  const rows = rowsForWindow(account, quota_window);
+  const rows = rowsForWindow(account, quota_window, now_ms);
   const pools = groupQuotaByPool(rows, t("other_models"));
   const locked = lockedModelsForAccount(account);
 
@@ -74,9 +74,11 @@ export function ModelsModal({
               {pools.map((pool) => {
                 const tone = quotaTone(pool.percent_remaining);
                 const reset_status = formatResetLabel(pool.reset_at, now_ms, t("quota_ready"));
-                const reset_line = reset_status.is_countdown
-                  ? t("resets_in", { time: reset_status.text })
-                  : reset_status.text;
+                const reset_line = pool.is_estimated
+                  ? t("estimated_reset_tooltip")
+                  : reset_status.is_countdown
+                    ? t("resets_in", { time: reset_status.text })
+                    : reset_status.text;
                 return (
                   <section key={pool.pool_name} className={`models-pool-card ${tone}`}>
                     <div className="models-pool-header">
@@ -84,7 +86,10 @@ export function ModelsModal({
                         <h3 className="models-pool-name">{pool.pool_name}</h3>
                         <span className="models-pool-shared-badge">{t("shared_quota_pool")}</span>
                       </div>
-                      <span className="models-pool-pct mono">{pool.percent_remaining}%</span>
+                      <span className="models-pool-pct mono">
+                        {pool.is_estimated ? "~" : ""}
+                        {pool.percent_remaining}%
+                      </span>
                     </div>
                     <div className="bento-mini-track">
                       <div
