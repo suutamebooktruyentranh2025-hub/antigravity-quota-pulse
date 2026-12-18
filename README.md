@@ -11,8 +11,9 @@ Có sẵn bản cài đặt cho **macOS** (DMG) và **Windows** (EXE). Tự đ�
 ## 🌟 Tính năng nổi bật
 
 * **Giao diện Modern Bento Dashboard:**
-  * **Thẻ Active Hero:** Hiển thị tài khoản đang kết nối với Antigravity IDE cùng cụm đồng hồ đo hạn mức SVG (`CircularGauge`) trực quan cho từng model (Gemini 3.1 Flash, Gemini 3 Flash, Claude Sonnet 4.6), tự động đổi màu theo % quota còn lại.
-  * **Thẻ Telemetry Hệ thống:** Đèn xung hiển thị trạng thái hoạt động của Antigravity IDE, chu kỳ tự động làm mới hạn mức đang chọn và tổng số tài khoản khả dụng.
+  * **Thẻ Active Hero:** Hiển thị tài khoản đang kết nối với Antigravity IDE cùng cụm đồng hồ đo hạn mức SVG (`CircularGauge`) cho từng model (Gemini 4 Neon/Carbon/Hydrogen, Claude Opus/Sonnet 5.5,...), khớp với mục **View Usage** của Antigravity IDE (nhóm dùng chung hạn mức, khung `5H` và `Tuần`), tự động đổi màu theo % quota còn lại và hiển thị đếm ngược **Reset sau ...** cho từng model.
+  * **Thẻ Telemetry Hệ thống:** Trạng thái thực của Antigravity IDE (`Đang hoạt động` / `Đã đóng`), chu kỳ tự động kiểm tra (`Xm` / `Tạm dừng` / `Đang tắt`) và tổng số tài khoản khả dụng.
+  * **Thẻ dự phòng:** Hiển thị 4 model chính kèm đếm ngược reset; khi tài khoản hiện tại gần hết `5H`, banner cảnh báo có nút **chuyển nhanh** sang tài khoản dự phòng còn nhiều hạn mức nhất.
   * **Chuyển đổi dạng xem:** Hỗ trợ linh hoạt giữa **Dạng lưới thẻ (Grid View)** và **Dạng danh sách gọn (Compact List View)**.
   * **Rút gọn email thông minh:** Tự động tối ưu không gian thẻ dự phòng, hỗ trợ sao chép email 1-chạm.
 * **Bộ Giám Sát Sức Khỏe Tài Khoản & Cảnh Báo Hạ Cấp (Health & Tier Monitor):**
@@ -21,8 +22,14 @@ Có sẵn bản cài đặt cho **macOS** (DMG) và **Windows** (EXE). Tự đ�
   * Bắn **Native Desktop Notification**, hiển thị banner cảnh báo trên thẻ và kích hoạt icon chấm đỏ cảnh báo trên khay hệ thống.
 * **Đồng bộ ngầm với Antigravity IDE (IDE Account Watcher):**
   * Tiến trình ngầm siêu nhẹ kiểm tra mỗi 15 giây. Khi bạn đổi tài khoản trực tiếp trong Antigravity IDE, Switcher sẽ tự nhận biết, cập nhật giao diện và gửi thông báo hệ thống.
-* **Tự động kiểm tra hạn mức định kỳ:**
-  * Tự động làm mới hạn mức tài khoản đang dùng. Mặc định mỗi 10 phút, chọn được 10–120 phút theo bước 10, và cảnh báo khi mức quota phiên $\le$ 5%.
+* **Tự động kiểm tra hạn mức định kỳ (tiết kiệm request):**
+  * Làm mới hạn mức tài khoản đang dùng khi Antigravity IDE đang chạy. Mặc định mỗi **60 phút**, chọn được 60–120 phút theo bước 10, và cảnh báo khi mức quota phiên $\le$ 5%.
+  * Mở lại cửa sổ hoặc bấm icon Tray **không** gọi API; muốn số liệu mới nhất, bấm icon ⟳ để làm mới thủ công.
+  * **Dự đoán hạn mức 5H offline:** khi mốc reset của khung `5H` đã qua, app hiển thị `~100%` kèm nhãn **Dự đoán** dựa trên lần fetch gần nhất (khung Tuần không bị dự đoán).
+* **Menu Bar Tray thông minh:**
+  * Thanh menu hiển thị % hạn mức thấp nhất của nhóm **Gemini** (ưu tiên `5H`, rồi `Tuần`); tooltip và menu liệt kê từng nhóm kèm **Reset sau ...**, tự cập nhật mỗi phút mà không gọi API.
+  * Menu cập nhật tại chỗ nên không bị nháy hay tắt khi mở.
+* **Chế độ An toàn (Safe Mode), nhãn & bảo vệ tài khoản:** Giãn nhịp *Làm mới tất cả*, xác nhận khi chuyển tài khoản được đánh dấu bảo vệ và cảnh báo khi đổi tài khoản quá nhanh (< 15 phút); gắn nhãn tài khoản và tìm kiếm theo nhãn.
 * **Hộp thoại Cài đặt chuẩn macOS (2-Column Bento):**
   * Tùy biến ngôn ngữ (**Tiếng Việt** / **English**).
   * Chế độ hiển thị (**Sáng** / **Tối** / **Hệ thống**).
@@ -144,13 +151,13 @@ npm run tauri dev
 ## Hướng dẫn sử dụng
 
 1. **Thêm tài khoản:** Bấm nút **+ Thêm tài khoản** ở thẻ Telemetry. Google Chrome sẽ tự động mở trang đăng nhập Google OAuth. App không bao giờ yêu cầu mật khẩu của bạn.
-2. **Theo dõi hạn mức:** Quota của từng model hiển thị trực tiếp trên vòng đồng hồ SVG ở thẻ Active Hero, kèm thời điểm lấy hạn mức lần cuối. Hạn mức tự động làm mới theo chu kỳ đã chọn hoặc bạn có thể bấm icon ⟳ để làm mới thủ công.
+2. **Theo dõi hạn mức:** Quota của từng model hiển thị trực tiếp trên vòng đồng hồ SVG ở thẻ Active Hero, kèm thời điểm lấy hạn mức lần cuối và đếm ngược reset. Hạn mức tự động làm mới theo chu kỳ đã chọn (tối thiểu 60 phút) hoặc bạn bấm icon ⟳ để làm mới thủ công. Nếu mốc reset `5H` đã qua, app hiển thị `~100%` (Dự đoán) cho đến lần làm mới tiếp theo.
 3. **Chuyển đổi tài khoản:** 
    - Bấm nút **Chuyển sang tài khoản này** trên thẻ tài khoản dự phòng mong muốn.
    - Hoặc click chuột phải vào icon ứng dụng trên thanh Menu / Khay hệ thống và chọn tài khoản.
    - Switcher thoát Antigravity và Antigravity IDE nếu đang mở, ghi phiên mới vào Keychain và file phiên của Antigravity, rồi mở lại các app đó.
 4. **Bộ lọc & Tìm kiếm:** Sử dụng ô tìm kiếm (`⌘F`) để tra cứu nhanh email hoặc lọc nhanh theo gói cước (`Tất cả`, `PRO`, `ULTRA`, `FREE`).
-5. **Cài đặt hệ thống:** Bấm icon bánh răng ⚙ trên thanh tiêu đề để tùy biến ngôn ngữ, chế độ hiển thị Sáng/Tối, 12 bảng màu Bento, bật/tắt tự động kiểm tra hạn mức và chọn chu kỳ 10–120 phút.
+5. **Cài đặt hệ thống:** Bấm icon bánh răng ⚙ trên thanh tiêu đề để tùy biến ngôn ngữ, chế độ hiển thị Sáng/Tối, 12 bảng màu Bento, bật/tắt tự động kiểm tra hạn mức và chọn chu kỳ 60–120 phút.
 
 ---
 
