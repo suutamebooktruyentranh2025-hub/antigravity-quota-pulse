@@ -48,19 +48,6 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      # Compiled into the installer by src-tauri/build.rs. Absent secrets still produce a package.
-      - name: Write OAuth client
-        shell: bash
-        env:
-          ANTIGRAVITY_OAUTH_CLIENT_ID: ${{ secrets.ANTIGRAVITY_OAUTH_CLIENT_ID }}
-          ANTIGRAVITY_OAUTH_CLIENT_SECRET: ${{ secrets.ANTIGRAVITY_OAUTH_CLIENT_SECRET }}
-        run: |
-          if [ -n "$ANTIGRAVITY_OAUTH_CLIENT_ID" ] && [ -n "$ANTIGRAVITY_OAUTH_CLIENT_SECRET" ]; then
-            printf 'ANTIGRAVITY_OAUTH_CLIENT_ID=%s\nANTIGRAVITY_OAUTH_CLIENT_SECRET=%s\n' \
-              "$ANTIGRAVITY_OAUTH_CLIENT_ID" \
-              "$ANTIGRAVITY_OAUTH_CLIENT_SECRET" > src-tauri/oauth.local
-          fi
-
       - name: Build installer
         run: npm run tauri build -- --target ${{ matrix.target }}
 

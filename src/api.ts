@@ -220,7 +220,7 @@ export async function listenSwitchPhase(
   return listen<SwitchPhaseEvent>("switch-phase", (event) => handler(event.payload));
 }
 
-let preview_auto_check = true;
+let preview_auto_check = false;
 
 export async function getAutoCheckQuota(): Promise<boolean> {
   if (!tauriReady()) {
@@ -237,7 +237,7 @@ export async function setAutoCheckQuota(enabled: boolean): Promise<void> {
   return invoke("set_auto_check_quota", { enabled });
 }
 
-let preview_check_interval = 10;
+let preview_check_interval = 60;
 
 export async function getAutoCheckInterval(): Promise<number> {
   if (!tauriReady()) {

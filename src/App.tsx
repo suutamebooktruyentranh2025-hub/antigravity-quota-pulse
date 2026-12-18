@@ -137,7 +137,7 @@ export function App() {
   const [meta_modal_account, setMetaModalAccount] = useState<AccountRecord | null>(null);
   const [saving_meta, setSavingMeta] = useState(false);
   const [switch_confirm, setSwitchConfirm] = useState<PendingSwitchConfirm | null>(null);
-  const [auto_check_quota, setAutoCheckQuotaState] = useState(true);
+  const [auto_check_quota, setAutoCheckQuotaState] = useState(false);
   const [auto_check_interval_minutes, setAutoCheckIntervalMinutes] = useState(60);
   const [safe_mode, setSafeModeState] = useState(true);
   const [launch_at_login, setLaunchAtLoginState] = useState(false);

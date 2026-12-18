@@ -1,5 +1,7 @@
 # Antigravity Switcher
 
+**Tiếng Việt** | [English](README.en.md)
+
 Ứng dụng quản lý và chuyển đổi tài khoản Google cho **Antigravity IDE**, theo dõi hạn mức quota theo thời gian thực và tự động phát hiện tình trạng sức khỏe tài khoản. App chạy nền trên thanh menu (Tray): bấm chuột trái để mở Dashboard, bấm chuột phải để chuyển tài khoản nhanh.
 
 ![Antigravity Switcher Dashboard](assets/dashboard.png)
@@ -23,7 +25,7 @@ Có sẵn bản cài đặt cho **macOS** (DMG) và **Windows** (EXE). Tự đ�
 * **Đồng bộ ngầm với Antigravity IDE (IDE Account Watcher):**
   * Tiến trình ngầm siêu nhẹ kiểm tra mỗi 15 giây. Khi bạn đổi tài khoản trực tiếp trong Antigravity IDE, Switcher sẽ tự nhận biết, cập nhật giao diện và gửi thông báo hệ thống.
 * **Tự động kiểm tra hạn mức định kỳ (tiết kiệm request):**
-  * Làm mới hạn mức tài khoản đang dùng khi Antigravity IDE đang chạy. Mặc định mỗi **60 phút**, chọn được 60–120 phút theo bước 10, và cảnh báo khi mức quota phiên $\le$ 5%.
+  * Mặc định **tắt (chỉ kiểm tra thủ công)** để giảm tối đa request nền. Khi bật, app chỉ làm mới hạn mức tài khoản đang dùng khi Antigravity IDE đang chạy theo chu kỳ **60–120 phút** (mặc định **60 phút**) kèm **độ lệch ngẫu nhiên (jitter ±5 phút)** để tránh nhịp gọi đều như script, và cảnh báo khi mức quota phiên $\le$ 5%.
   * Mở lại cửa sổ hoặc bấm icon Tray **không** gọi API; muốn số liệu mới nhất, bấm icon ⟳ để làm mới thủ công.
   * **Dự đoán hạn mức 5H offline:** khi mốc reset của khung `5H` đã qua, app hiển thị `~100%` kèm nhãn **Dự đoán** dựa trên lần fetch gần nhất (khung Tuần không bị dự đoán).
 * **Menu Bar Tray thông minh:**
@@ -75,66 +77,11 @@ Cả hai hệ điều hành dùng chung các bước sau, trong thư mục dự 
 npm install
 ```
 
-Trước khi build, app cần client OAuth desktop đang nằm trong Antigravity IDE đã cài. Bạn không cần tạo client này trên Google Cloud. File nhận hai giá trị là `src-tauri/oauth.local` (file này không được commit).
+Trước khi build, bạn **không** cần trích xuất hay nhúng OAuth client thủ công. Khi chạy trên máy người dùng, app sẽ tự động đọc OAuth client trực tiếp từ `main.js` của **Antigravity IDE** đã cài (`oauthClient.js`), nên file DMG/EXE phát hành ra hoàn toàn sạch (không chứa bất kỳ credential nào) và tự động cập nhật theo IDE.
 
-Trên macOS, đứng ở thư mục dự án và chạy script trích xuất:
+> **Ghi chú:** Nếu Antigravity IDE thay đổi cấu trúc gói khiến app không tự đọc được, bạn vẫn có thể truyền thủ công 2 biến môi trường `ANTIGRAVITY_OAUTH_CLIENT_ID` và `ANTIGRAVITY_OAUTH_CLIENT_SECRET` lúc chạy.
 
-```bash
-python3 - << 'PY'
-from pathlib import Path
-import re
-
-ide = Path("/Applications/Antigravity IDE.app/Contents/Resources/app/out/main.js")
-text = ide.read_text(errors="replace")
-start = text.find("oauthClient.js")
-if start < 0:
-    raise SystemExit("Không thấy oauthClient.js. Hãy cài Antigravity IDE vào /Applications.")
-chunk = text[start:start + 2000]
-client_ids = re.findall(r"[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com", chunk)
-client_secrets = re.findall(r"GOCSPX-[A-Za-z0-9_-]+", chunk)
-if not client_ids or not client_secrets:
-    raise SystemExit("Không thấy client OAuth trong Antigravity IDE.")
-out = Path("src-tauri/oauth.local")
-out.write_text(
-    f"ANTIGRAVITY_OAUTH_CLIENT_ID={client_ids[0]}\n"
-    f"ANTIGRAVITY_OAUTH_CLIENT_SECRET={client_secrets[0]}\n"
-)
-print(f"Đã ghi {out}. Không commit file này.")
-PY
-```
-
-Trên Windows, mở PowerShell tại thư mục dự án và chạy:
-
-```powershell
-$candidates = @(
-  Join-Path $env:LOCALAPPDATA "Programs\Antigravity IDE\resources\app\out\main.js"
-  Join-Path $env:ProgramFiles "Antigravity IDE\resources\app\out\main.js"
-)
-$ide = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $ide) {
-  throw "Không thấy Antigravity IDE. Hãy cài IDE trước."
-}
-$text = [IO.File]::ReadAllText($ide)
-$start = $text.IndexOf("oauthClient.js")
-if ($start -lt 0) {
-  throw "Không thấy oauthClient.js trong Antigravity IDE."
-}
-$chunk = $text.Substring($start, [Math]::Min(2000, $text.Length - $start))
-$clientId = [regex]::Match($chunk, '[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com').Value
-$clientSecret = [regex]::Match($chunk, 'GOCSPX-[A-Za-z0-9_-]+').Value
-if (-not $clientId -or -not $clientSecret) {
-  throw "Không thấy client OAuth trong Antigravity IDE."
-}
-New-Item -ItemType Directory -Force -Path "src-tauri" | Out-Null
-$out = Join-Path (Get-Location) "src-tauri\oauth.local"
-@(
-  "ANTIGRAVITY_OAUTH_CLIENT_ID=$clientId"
-  "ANTIGRAVITY_OAUTH_CLIENT_SECRET=$clientSecret"
-) | Set-Content -Path $out -Encoding ascii
-Write-Host "Đã ghi $out. Không commit file này."
-```
-
-Sau đó tiến hành build gói ứng dụng:
+Tiến hành build gói ứng dụng:
 
 ```bash
 npm run tauri build
@@ -156,20 +103,20 @@ npm run tauri dev
    - Bấm nút **Chuyển sang tài khoản này** trên thẻ tài khoản dự phòng mong muốn.
    - Hoặc click chuột phải vào icon ứng dụng trên thanh Menu / Khay hệ thống và chọn tài khoản.
    - Switcher thoát Antigravity và Antigravity IDE nếu đang mở, ghi phiên mới vào Keychain và file phiên của Antigravity, rồi mở lại các app đó.
-4. **Bộ lọc & Tìm kiếm:** Sử dụng ô tìm kiếm (`⌘F`) để tra cứu nhanh email hoặc lọc nhanh theo gói cước (`Tất cả`, `PRO`, `ULTRA`, `FREE`).
+4. **Bộ lọc & Tìm kiếm:** Sử dụng ô tìm kiếm (`⌘F` trên macOS / `Ctrl+F` trên Windows) để tra cứu nhanh email, nhãn hoặc lọc nhanh theo gói cước (`Tất cả`, `PRO`, `ULTRA`, `FREE`).
 5. **Cài đặt hệ thống:** Bấm icon bánh răng ⚙ trên thanh tiêu đề để tùy biến ngôn ngữ, chế độ hiển thị Sáng/Tối, 12 bảng màu Bento, bật/tắt tự động kiểm tra hạn mức và chọn chu kỳ 60–120 phút.
 
 ---
 
 ## Dữ liệu lưu trữ trên máy
 
-| Nội dung | Vị trí |
-| --- | --- |
-| Danh sách tài khoản | `~/Library/Application Support/Antigravity Switcher` |
-| Refresh token của app | macOS Keychain, service `antigravity-switcher` |
-| Phiên Antigravity 2.29 | macOS Keychain, service `gemini`, account `antigravity`, và `~/.gemini/jetski-standalone-oauth-token` |
-| Phiên Antigravity IDE khi chưa cài Antigravity.app | SQLite `~/Library/Application Support/Antigravity IDE/User/globalStorage/state.vscdb` |
-| Cấu hình giao diện, theme | LocalStorage bên trong webview của ứng dụng |
+| Nội dung | macOS | Windows |
+| --- | --- | --- |
+| Danh sách tài khoản | `~/Library/Application Support/Antigravity Switcher` | `%APPDATA%\Antigravity Switcher` |
+| Refresh token của app | macOS Keychain, service `antigravity-switcher` | `%APPDATA%\Antigravity Switcher\vault\*.dpapi` (mã hóa Windows DPAPI) |
+| Phiên Antigravity 2.29+ | macOS Keychain (`service: gemini`, `account: antigravity`) & `~/.gemini/jetski-standalone-oauth-token` | — |
+| Phiên Antigravity IDE | SQLite `~/Library/Application Support/Antigravity IDE/User/globalStorage/state.vscdb` | SQLite `%APPDATA%\Antigravity IDE\User\globalStorage\state.vscdb` |
+| Cấu hình giao diện, theme | LocalStorage bên trong webview của ứng dụng | LocalStorage bên trong webview của ứng dụng |
 
 > **Lưu ý bảo mật:** Xóa tài khoản trong Switcher chỉ gỡ tài khoản khỏi danh sách lưu trữ của app. Phiên đang đăng nhập hiện tại trong Antigravity IDE vẫn được giữ nguyên.
 

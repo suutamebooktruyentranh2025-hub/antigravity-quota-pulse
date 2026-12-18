@@ -183,13 +183,31 @@ pub fn start_hourly_quota_worker(app: AppHandle) {
         }
 
         loop {
-            let woken_early = wakeup.wait_or_wake(auto_check_wait(&app));
+            let woken_early = wakeup.wait_or_wake(auto_check_wait_with_jitter(&app));
             if woken_early {
                 continue;
             }
             check_and_refresh_current_account(&app);
         }
     });
+}
+
+const AUTO_CHECK_JITTER_SECS: u64 = 5 * 60;
+
+pub fn apply_auto_check_jitter(base: Duration, random_u64: u64) -> Duration {
+    let span = AUTO_CHECK_JITTER_SECS.saturating_mul(2).saturating_add(1);
+    let offset = (random_u64 % span) as i64 - AUTO_CHECK_JITTER_SECS as i64;
+    if offset >= 0 {
+        base.saturating_add(Duration::from_secs(offset as u64))
+    } else {
+        base.saturating_sub(Duration::from_secs((-offset) as u64))
+            .max(Duration::from_secs(60))
+    }
+}
+
+fn auto_check_wait_with_jitter(app: &AppHandle) -> Duration {
+    let seed = uuid::Uuid::new_v4().as_u128() as u64;
+    apply_auto_check_jitter(auto_check_wait(app), seed)
 }
 
 fn auto_check_wait(app: &AppHandle) -> Duration {
@@ -468,5 +486,31 @@ mod tests {
         assert!(handle.join().unwrap());
         assert!(!gate.is_in_flight());
         assert!(gate.try_acquire().is_some());
+    }
+
+    #[test]
+    fn auto_check_jitter_stays_within_five_minutes_of_base() {
+        let base = Duration::from_secs(3600);
+        let min_expected = Duration::from_secs(3300);
+        let max_expected = Duration::from_secs(3900);
+
+        let samples: Vec<Duration> = [0_u64, 1, 150, 300, 450, 600, u64::MAX]
+            .into_iter()
+            .map(|seed| apply_auto_check_jitter(base, seed))
+            .collect();
+
+        for sample in &samples {
+            assert!(
+                *sample >= min_expected && *sample <= max_expected,
+                "jittered duration {sample:?} out of bounds [{min_expected:?}, {max_expected:?}]"
+            );
+        }
+        assert_eq!(apply_auto_check_jitter(base, 0), min_expected);
+        assert_eq!(apply_auto_check_jitter(base, 300), base);
+        assert_eq!(apply_auto_check_jitter(base, 600), max_expected);
+
+        // Clamps safely for short base durations without underflow
+        let short = apply_auto_check_jitter(Duration::from_secs(60), 0);
+        assert!(short >= Duration::from_secs(60));
     }
 }

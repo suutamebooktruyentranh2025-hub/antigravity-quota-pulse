@@ -566,11 +566,42 @@ button, input { font: inherit; }
   justify-content: space-between;
   gap: 14px;
   box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.1);
+  transition: opacity 0.18s ease, filter 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.bento-card:not(.current) {
+  opacity: 0.72;
+  filter: saturate(0.85);
+}
+
+.bento-card:not(.current):hover,
+.bento-card:not(.current):focus-within {
+  opacity: 1;
+  filter: saturate(1);
+  border-color: var(--button-line);
 }
 
 .bento-card.current {
-  border-color: var(--accent-soft);
-  box-shadow: 0 0 0 1px var(--accent-soft);
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--surface);
+  box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.bento-card.current::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--accent), #10b981);
+}
+
+.bento-card.current .bento-card-top {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent);
+  margin: -16px -16px 0 -16px;
+  padding: 14px 16px 12px 18px;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
 }
 
 .bento-card-top {
@@ -722,17 +753,37 @@ button, input { font: inherit; }
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  transition: all 0.15s ease;
+  transition: opacity 0.18s ease, filter 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
 }
 
-.account-row:hover {
+.account-row:not(.current) {
+  opacity: 0.72;
+  filter: saturate(0.85);
+}
+
+.account-row:not(.current):hover,
+.account-row:not(.current):focus-within {
+  opacity: 1;
+  filter: saturate(1);
   border-color: var(--button-line);
   background: var(--surface-raised);
 }
 
 .account-row.current {
-  border-color: var(--accent-soft);
-  background: rgba(99, 102, 241, 0.06);
+  position: relative;
+  overflow: hidden;
+  padding-left: 20px;
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, var(--surface)), var(--surface));
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.account-row.current::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--accent), #10b981);
 }
 
 .account-row-identity {
@@ -753,7 +804,7 @@ button, input { font: inherit; }
 
 .account-status-dot.active {
   background: #10b981;
-  box-shadow: 0 0 6px #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22), 0 0 8px #10b981;
 }
 
 .account-row-details {

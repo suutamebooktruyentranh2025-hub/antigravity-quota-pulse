@@ -118,8 +118,8 @@ impl<V: TokenVault> AccountStore<V> {
 
     pub fn read_auto_check_quota(&self) -> bool {
         match fs::read_to_string(self.root_dir.join("auto-check-quota")) {
-            Ok(value) => value.trim() != "false",
-            Err(_) => true,
+            Ok(value) => value.trim() == "true",
+            Err(_) => false,
         }
     }
 
@@ -470,13 +470,13 @@ mod tests {
     }
 
     #[test]
-    fn auto_check_quota_defaults_to_true_and_persists() {
+    fn auto_check_quota_defaults_to_false_and_persists() {
         let store = temp_store();
-        assert!(store.read_auto_check_quota());
-        store.write_auto_check_quota(false).unwrap();
         assert!(!store.read_auto_check_quota());
         store.write_auto_check_quota(true).unwrap();
         assert!(store.read_auto_check_quota());
+        store.write_auto_check_quota(false).unwrap();
+        assert!(!store.read_auto_check_quota());
         let _ = fs::remove_dir_all(store.root_dir());
     }
 
