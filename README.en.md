@@ -44,7 +44,7 @@ Prebuilt installers are available for **macOS** (DMG) and **Windows** (EXE). Ses
 
 ## Install from DMG (macOS)
 
-Download `Antigravity Switcher_1.0.0_aarch64.dmg` (Apple Silicon) or `Antigravity Switcher_1.0.0_x86_64.dmg` (Intel).
+Download `Antigravity Switcher_1.1.0_aarch64.dmg` (Apple Silicon) or `Antigravity Switcher_1.1.0_x86_64.dmg` (Intel).
 
 1. Open the `.dmg` file and drag **Antigravity Switcher** to **Applications**.
 2. Eject the disk image and launch from `/Applications`.
@@ -61,7 +61,7 @@ sudo xattr -rd com.apple.quarantine "/Applications/Antigravity Switcher.app"
 
 ## Install from EXE (Windows)
 
-Download `Antigravity Switcher_1.0.0_x64-setup.exe`.
+Download `Antigravity Switcher_1.1.0_x64-setup.exe`.
 
 1. Run `setup.exe`.
 2. If Windows SmartScreen appears, click **More info** → **Run anyway**.

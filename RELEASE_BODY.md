@@ -1,25 +1,22 @@
-# Antigravity Switcher v1.0.0
+# Antigravity Switcher v1.1.0
 
-Phiên bản **v1.0.0** đánh dấu cột mốc ổn định đầu tiên: tự động đọc OAuth client từ **Antigravity IDE** lúc chạy để bản build sạch 100% không nhúng credential, bổ sung lớp bảo vệ anti-abuse (**Jitter ±5 phút** & mặc định **chỉ kiểm tra thủ công**), nâng cấp giao diện **Dark Mode chuẩn Antigravity IDE** cùng thẻ tài khoản đang dùng nổi bật, và hỗ trợ tài liệu song ngữ Anh/Việt.
+Phiên bản **v1.1.0** tự động kiểm tra hạn mức ngay sau khi chuyển tài khoản, bảo toàn các lượt làm mới hạn mức đang chờ xử lý khi có thao tác chuyển tài khoản song song, và làm mới biểu tượng chữ A chuẩn Antigravity trên icon ứng dụng lẫn tài liệu.
 
 ---
 
-## Điểm mới nổi bật (v1.0.0)
+## Điểm mới nổi bật (v1.1.0)
 
-* **Tự động đọc OAuth client lúc chạy (Runtime IDE Discovery):**
-  * Backend Rust tự đọc `main.js` (`oauthClient.js`) của Antigravity IDE ngay trên máy người dùng (kèm cache theo `modified_time`), nên bản DMG/EXE phát hành ra hoàn toàn sạch, không nhúng credential và tự động cập nhật khi Antigravity IDE đổi OAuth client.
-  * Vẫn hỗ trợ fallback qua biến môi trường `ANTIGRAVITY_OAUTH_CLIENT_ID` / `ANTIGRAVITY_OAUTH_CLIENT_SECRET`.
-* **Giảm rủi ro Anti-Abuse:**
-  * Thêm độ lệch ngẫu nhiên **Jitter ±5 phút** cho chu kỳ tự động kiểm tra nền (`60–120 phút`) để tránh nhịp gọi đều như bot.
-  * Đổi mặc định cài đặt mới thành **Chỉ kiểm tra thủ công** (`auto_check_quota = false`; người dùng đã cấu hình trước đó vẫn giữ nguyên).
-* **Dark Mode chuẩn Antigravity IDE & UI tài khoản Hiện tại:**
-  * Làm lại bảng màu Dark Mode theo tông xám than trung tính (`#141416` / `#1c1d21` / `#2e3038`), tăng độ tương phản chữ/viền và dịu mắt hơn cho banner cảnh báo.
-  * Tài khoản **Hiện tại** nổi bật với thanh gradient dọc `4px` cạnh trái, phần đầu phủ tint nhẹ và chấm trạng thái phát sáng; các thẻ **Dự phòng** dịu xuống (`opacity: 0.72`, tự sáng rõ `100%` khi rê chuột/focus).
-* **Tài liệu song ngữ, Windows & Release Notes tự động:** Bổ sung `README.en.md` tiếng Anh, cập nhật đường dẫn lưu trữ + phím tắt `Ctrl+F` cho Windows trong `README.md`, và tự động lấy release notes từ `release-notes/<tag>.md` trong CI.
+* **Tự động kiểm tra hạn mức sau khi đổi tài khoản:**
+  * Ngay khi chuyển tài khoản thành công (từ giao diện chính, menu bar tray hoặc phát hiện đổi từ bên ngoài trong Antigravity IDE), backend tự động làm mới hạn mức ở background mà không làm chậm quá trình mở lại IDE.
+  * Tái sử dụng `access_token` vừa làm mới trong cache để tránh thừa một lượt gọi OAuth.
+* **Bảo toàn lượt làm mới & loại bỏ kết quả phiên cũ:**
+  * Giữ lại các lượt làm mới hạn mức đang chờ và bỏ qua kết quả từ phiên cũ khi người dùng đã chuyển sang tài khoản khác.
+* **Icon Antigravity mới & tài liệu song ngữ:**
+  * Phối màu lại biểu tượng chữ A cho toàn bộ icon app/tray trên macOS & Windows và hiển thị trong `README.md` / `README.en.md`.
 
 ---
 
 ## 📦 Tải về bản cài đặt (Download Installers)
 
-* **macOS (Apple Silicon M1/M2/M3/M4):** `Antigravity Switcher_1.0.0_aarch64.dmg`
-* **Windows (64-bit):** `Antigravity Switcher_1.0.0_x64-setup.exe`
+* **macOS (Apple Silicon M1/M2/M3/M4):** `Antigravity Switcher_1.1.0_aarch64.dmg`
+* **Windows (64-bit):** `Antigravity Switcher_1.1.0_x64-setup.exe`
