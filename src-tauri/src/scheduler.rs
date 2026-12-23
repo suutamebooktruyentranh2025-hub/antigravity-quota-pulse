@@ -228,12 +228,17 @@ pub fn check_ide_account_change(app: &AppHandle) {
         store.current_account_id().unwrap_or(None)
     };
     let has_live_token = crate::host::align_store_with_live_session(&state.store).unwrap_or(false);
-    let (changed, new_current_id, notification_msg) = {
-        let Ok(store) = state.store.lock() else {
+    let (changed, pending_refresh, notification_msg) = {
+        let Ok(mut store) = state.store.lock() else {
             return;
         };
         let current_id = store.current_account_id().unwrap_or(None);
 
+        let pending = if state.switch_in_progress.load(std::sync::atomic::Ordering::Acquire) {
+            None
+        } else {
+            store.take_pending_ide_refresh()
+        };
         if previous_current_id != current_id {
             let msg = if let Some(ref new_id) = current_id {
                 let email = store.read_record(new_id).map(|r| r.email).unwrap_or_default();
@@ -253,9 +258,9 @@ pub fn check_ide_account_change(app: &AppHandle) {
             } else {
                 None
             };
-            (true, current_id, msg)
+            (true, pending, msg)
         } else {
-            (false, None, None)
+            (false, pending, None)
         }
     };
 
@@ -277,11 +282,11 @@ pub fn check_ide_account_change(app: &AppHandle) {
         if let Some(msg) = notification_msg {
             crate::notify::send_notification("Antigravity Switcher", &msg);
         }
-        if let Some(account_id) = new_current_id {
-            spawn_switched_account_refresh(app, account_id);
-        }
     } else if ide_changed {
         let _ = app.emit("accounts-changed", ());
+    }
+    if let Some(account_id) = pending_refresh {
+        spawn_switched_account_refresh(app, account_id);
     }
 }
 
@@ -313,13 +318,17 @@ fn run_active_account_refresh(app: &AppHandle, ttl: Option<Duration>) {
     let state = app.state::<AppState>();
     let _ = crate::host::align_store_with_live_session(&state.store);
     let target_account_id = {
-        let Ok(store) = state.store.lock() else {
+        let Ok(mut store) = state.store.lock() else {
             return;
         };
+        if state.switch_in_progress.load(std::sync::atomic::Ordering::Acquire) {
+            return;
+        }
         let Some(account_id) = store.current_account_id().unwrap_or(None) else {
             return;
         };
-        if let Some(ttl) = ttl {
+        let switched = store.take_pending_ide_refresh().is_some();
+        if let Some(ttl) = ttl.filter(|_| !switched) {
             let Ok(record) = store.read_record(&account_id) else {
                 return;
             };
@@ -357,7 +366,7 @@ fn run_active_account_refresh(app: &AppHandle, ttl: Option<Duration>) {
 
 pub fn run_post_switch_refresh_with<FCurrent, FRefresh>(
     gate: &ActiveRefreshGate,
-    wait_timeout: Duration,
+    recheck_interval: Duration,
     mut is_still_current: FCurrent,
     refresh_fn: FRefresh,
 ) -> bool
@@ -365,7 +374,6 @@ where
     FCurrent: FnMut() -> bool,
     FRefresh: FnOnce(),
 {
-    let deadline = Instant::now() + wait_timeout;
     loop {
         if !is_still_current() {
             return false;
@@ -377,15 +385,12 @@ where
             refresh_fn();
             return true;
         }
-        let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
-            return false;
-        };
-        if remaining.is_zero() {
-            return false;
-        }
-        if !gate.wait_until_idle(remaining) {
+        // A slow refresh can span several HTTP timeouts. Recheck the target
+        // periodically instead of dropping the only request for the new account.
+        if gate.state.is_poisoned() || recheck_interval.is_zero() {
             return false;
         }
+        gate.wait_until_idle(recheck_interval);
     }
 }
 
@@ -399,7 +404,7 @@ pub fn refresh_switched_account(app: &AppHandle, account_id: &str) {
     };
     run_post_switch_refresh_with(
         active_refresh_gate(),
-        Duration::from_secs(25),
+        Duration::from_secs(1),
         is_still_current,
         || {
             let _ = app.emit("refreshing-account", Some(account_id));
@@ -655,19 +660,22 @@ mod tests {
     }
 
     #[test]
-    fn post_switch_refresh_returns_false_on_timeout() {
+    fn post_switch_refresh_rechecks_current_after_wait_interval() {
         let gate = ActiveRefreshGate::new();
-        let _guard = gate.try_acquire().expect("initial guard acquired");
-        let called = std::sync::atomic::AtomicUsize::new(0);
+        let mut guard = gate.try_acquire();
+        let mut checks = 0;
         let ran = run_post_switch_refresh_with(
             &gate,
-            Duration::from_millis(30),
-            || true,
+            Duration::from_millis(5),
             || {
-                called.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                checks += 1;
+                if checks == 2 {
+                    drop(guard.take());
+                }
+                true
             },
+            || {},
         );
-        assert!(!ran);
-        assert_eq!(called.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert!(ran);
     }
 }

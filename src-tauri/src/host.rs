@@ -903,13 +903,15 @@ pub fn apply_quota_refresh<V: TokenVault>(
     store: &Mutex<AccountStore<V>>,
     account_id: &str,
 ) -> Result<AccountRecord, String> {
-    let token_result = {
+    let (stored_fingerprint, token_result) = {
         let store = store.lock().map_err(|error| error.to_string())?;
-        if store.read_record(account_id).is_err() {
-            return Err(format!("Không thấy tài khoản {account_id}."));
-        }
-        store.load_refresh_token(account_id)
+        let record = store.read_record(account_id)
+            .map_err(|_| format!("Không thấy tài khoản {account_id}."))?;
+        (record.token_fingerprint, store.load_refresh_token(account_id))
     };
+    let request_fingerprint = token_result.as_deref()
+        .map(token_fingerprint)
+        .unwrap_or(stored_fingerprint);
     let outcome = match token_result {
         Ok(refresh_token) => fetch_quota_outcome(&refresh_token),
         Err(error) => QuotaOutcome {
@@ -920,7 +922,7 @@ pub fn apply_quota_refresh<V: TokenVault>(
     let refreshed_at = chrono::Utc::now().to_rfc3339();
     let (record, notice) = {
         let mut store = store.lock().map_err(|error| error.to_string())?;
-        commit_quota_outcome(&mut store, account_id, outcome, &refreshed_at)?
+        commit_quota_outcome(&mut store, account_id, &request_fingerprint, outcome, &refreshed_at)?
     };
     if let Some(notice) = notice {
         send_refresh_notice(&record.email, &notice);

@@ -64,16 +64,20 @@ pub fn apply_quota_result(
 pub fn commit_quota_outcome<V: TokenVault>(
     store: &mut AccountStore<V>,
     account_id: &str,
+    request_fingerprint: &str,
     outcome: QuotaOutcome,
     refreshed_at: &str,
 ) -> Result<(AccountRecord, Option<RefreshNotice>), String> {
-    if store.read_record(account_id).is_err() {
-        return Err(format!("Không thấy tài khoản {account_id}."));
+    let mut record = store.read_record(account_id)
+        .map_err(|_| format!("Không thấy tài khoản {account_id}."))?;
+    // A new login may have replaced the session while the request was running.
+    if !record.token_fingerprint.is_empty() && record.token_fingerprint != request_fingerprint {
+        return Ok((record, None));
     }
     if let Some(refreshed_token) = outcome.refreshed_token.as_deref() {
         store.save_refresh_token(account_id, refreshed_token)?;
+        record = store.read_record(account_id)?;
     }
-    let mut record = store.read_record(account_id)?;
     let notice = apply_quota_result(&mut record, &outcome.result, refreshed_at);
     store.save_record(&record)?;
     Ok((record, notice))
@@ -116,6 +120,7 @@ mod tests {
         let (saved_record, notice) = commit_quota_outcome(
             &mut store,
             &created.id,
+            &created.token_fingerprint,
             QuotaOutcome {
                 refreshed_token: Some("refresh-token".into()),
                 result: QuotaResult::Fetched {
@@ -195,6 +200,58 @@ mod tests {
     }
 
     #[test]
+    fn legacy_fingerprint_backfill_does_not_invalidate_refresh() {
+        let mut store = temp_store();
+        let mut legacy = store.upsert_account("ada@example.com", "first").unwrap();
+        legacy.token_fingerprint.clear();
+        store.save_record(&legacy).unwrap();
+        let token = store.load_refresh_token(&legacy.id).unwrap();
+        store.align_current_session(Some(&token), None).unwrap();
+        let (saved, _) = commit_quota_outcome(
+            &mut store,
+            &legacy.id,
+            &crate::account_store::token_fingerprint(&token),
+            QuotaOutcome {
+                refreshed_token: None,
+                result: QuotaResult::Fetched { quota: sample_rows(), tier: None },
+            },
+            "2026-12-23T00:00:00Z",
+        ).unwrap();
+        assert_eq!(saved.quota, sample_rows());
+        let _ = fs::remove_dir_all(store.root_dir());
+    }
+
+    #[test]
+    fn stale_refresh_cannot_replace_new_login_or_expire_it() {
+        let mut store = temp_store();
+        let original = store.upsert_account("ada@example.com", "first").unwrap();
+        let current = store.upsert_account("ada@example.com", "second").unwrap();
+        for outcome in [
+            QuotaOutcome {
+                refreshed_token: Some("rotated".into()),
+                result: QuotaResult::Fetched { quota: sample_rows(), tier: None },
+            },
+            QuotaOutcome {
+                refreshed_token: None,
+                result: QuotaResult::Relogin("invalid_grant".into()),
+            },
+        ] {
+            let (saved, notice) = commit_quota_outcome(
+                &mut store,
+                &original.id,
+                &original.token_fingerprint,
+                outcome,
+                "2026-12-23T00:00:00Z",
+            ).unwrap();
+            assert!(store.load_refresh_token(&current.id).unwrap() == "second");
+            assert!(saved == current);
+            assert!(store.read_record(&current.id).unwrap() == current);
+            assert_eq!(notice, None);
+        }
+        let _ = fs::remove_dir_all(store.root_dir());
+    }
+
+    #[test]
     fn deleted_account_drops_the_result_and_the_token() {
         let mut store = temp_store();
         let created = store.upsert_account("ada@example.com", "refresh-token").unwrap();
@@ -203,6 +260,7 @@ mod tests {
         let commit_result = commit_quota_outcome(
             &mut store,
             &created.id,
+            &created.token_fingerprint,
             QuotaOutcome {
                 refreshed_token: Some("new-token".into()),
                 result: QuotaResult::Fetched {

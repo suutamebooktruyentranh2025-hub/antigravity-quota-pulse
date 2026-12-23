@@ -76,6 +76,8 @@ struct AccountIndex {
 pub struct AccountStore<V: TokenVault> {
     root_dir: PathBuf,
     token_vault: V,
+    // Listing accounts can observe a switch before the IDE watcher polls.
+    pending_ide_refresh: Option<String>,
 }
 
 impl<V: TokenVault> AccountStore<V> {
@@ -84,6 +86,7 @@ impl<V: TokenVault> AccountStore<V> {
         let store = Self {
             root_dir,
             token_vault,
+            pending_ide_refresh: None,
         };
         if !store.index_path().exists() {
             store.write_index(&AccountIndex::default())?;
@@ -176,6 +179,10 @@ impl<V: TokenVault> AccountStore<V> {
         Ok(record)
     }
 
+    pub fn take_pending_ide_refresh(&mut self) -> Option<String> {
+        self.pending_ide_refresh.take()
+    }
+
     pub fn align_current_session(
         &mut self,
         refresh_token: Option<&str>,
@@ -214,7 +221,9 @@ impl<V: TokenVault> AccountStore<V> {
             return Ok(());
         }
         index.current_account_id = matched_id;
-        self.write_index(&index)
+        self.write_index(&index)?;
+        self.pending_ide_refresh = index.current_account_id;
+        Ok(())
     }
 
     pub fn upsert_account(&mut self, email: &str, refresh_token: &str) -> Result<AccountRecord, String> {
@@ -307,6 +316,7 @@ impl<V: TokenVault> AccountStore<V> {
         }
         index.current_account_id = Some(account_id.to_string());
         self.write_index(&index)?;
+        self.pending_ide_refresh = None;
         let mut record = self.read_record(account_id)?;
         record.last_used_at = Some(chrono::Utc::now().to_rfc3339());
         self.write_record(&record)?;
@@ -324,6 +334,9 @@ impl<V: TokenVault> AccountStore<V> {
             index.current_account_id = None;
         }
         self.write_index(&index)?;
+        if self.pending_ide_refresh.as_deref() == Some(account_id) {
+            self.pending_ide_refresh = None;
+        }
         let record_path = self.record_path(account_id);
         if record_path.exists() {
             fs::remove_file(&record_path).map_err(|error| error.to_string())?;
@@ -498,6 +511,23 @@ mod tests {
         assert_eq!(store.read_auto_check_interval_minutes(), 60);
         store.write_auto_check_interval_minutes(130).unwrap();
         assert_eq!(store.read_auto_check_interval_minutes(), 60);
+        let _ = fs::remove_dir_all(store.root_dir());
+    }
+
+    #[test]
+    fn ide_switch_survives_list_alignment_and_is_consumed_once() {
+        let mut store = temp_store();
+        let a = store.upsert_account("a@example.com", "first").unwrap();
+        let b = store.upsert_account("b@example.com", "second").unwrap();
+        store.set_current_account(&a.id).unwrap();
+        store.align_current_session(Some("second"), None).unwrap();
+        store.align_current_session(Some("second"), None).unwrap();
+        assert_eq!(store.take_pending_ide_refresh(), Some(b.id));
+        assert_eq!(store.take_pending_ide_refresh(), None);
+
+        store.align_current_session(Some("first"), None).unwrap();
+        store.set_current_account(&a.id).unwrap();
+        assert_eq!(store.take_pending_ide_refresh(), None);
         let _ = fs::remove_dir_all(store.root_dir());
     }
 
