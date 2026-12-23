@@ -8,43 +8,28 @@
   <a href="README.md"><b>Tiếng Việt</b></a> • <a href="README.en.md"><b>English</b></a>
 </p>
 
-Ứng dụng quản lý và chuyển đổi tài khoản Google cho **Antigravity IDE**, theo dõi hạn mức quota theo thời gian thực và tự động phát hiện tình trạng sức khỏe tài khoản. App chạy nền trên thanh menu (Tray): bấm chuột trái để mở Dashboard, bấm chuột phải để chuyển tài khoản nhanh.
+Theo dõi hạn mức của nhiều tài khoản bằng bản ghi trên máy. Ứng dụng đọc hạn mức của phiên **Antigravity CLI** đang đăng nhập một lần khi khởi động. Khi mở lại cửa sổ đã ẩn từ menu bar, app chỉ đọc lại nếu đã qua ít nhất 5 phút kể từ lần thử gần nhất. Không có vòng lặp truy vấn. Nếu đọc lỗi, dữ liệu cũ được giữ nguyên.
 
-![Antigravity Switcher Dashboard](assets/dashboard.png)
+![Dashboard với dữ liệu cũ đã ẩn danh](assets/dashboard.png)
 
-Có sẵn bản cài đặt cho **macOS** (DMG) và **Windows** (EXE). Tự động đồng bộ và hoán đổi phiên làm việc trực tiếp với Antigravity IDE (`/Applications/Antigravity IDE.app` trên macOS).
+## Cách sử dụng
 
----
+1. Cài [Antigravity CLI 1.5.22 trở lên](https://antigravity.google/docs/cli/commands/usage/). Đăng nhập trực tiếp trong CLI. Phiên IDE có thể khác phiên CLI. Đăng nhập bằng Gemini API key không hỗ trợ lệnh này.
+2. Bấm **Làm mới từ CLI** để cập nhật ngay, kể cả trong 5 phút chờ. App chạy một lần `agy usage --json` và tự lưu theo email. Khi thiếu email trong kết quả, app đối chiếu `agy login --status` trước và sau lần đọc. Nếu tài khoản thay đổi, app dừng lưu. Chỉ nhập thủ công khi không xác định được email. Gói dịch vụ được giữ nguyên nếu CLI không cung cấp. Bấm **Xem tất cả** để xem các model dùng chung hạn mức.
+3. Khi tự đăng nhập tài khoản khác trong CLI, lặp lại bước 2. Các tài khoản còn lại chỉ hiển thị số liệu đã lưu. App không chuyển hồ sơ, đọc kho phiên IDE hay lưu token OAuth.
+4. Chọn **5H** hoặc **Tuần**. Đồng hồ chạy cục bộ. Sau mốc reset, tỷ lệ vẫn là giá trị đo lần cuối. Nếu CLI không trả giờ reset thì không có đếm ngược. CLI có thể trả hạn mức theo nhóm thay vì theo từng model như trong dữ liệu cũ.
+5. Có thể tìm kiếm, lọc, sắp xếp, đặt nhãn hoặc bảo vệ bản ghi khỏi xóa. Đóng cửa sổ để thu về khay hệ thống. Chọn **Thoát** để đóng hẳn.
 
-## 🌟 Tính năng nổi bật
+## Dữ liệu cục bộ
 
-* **Giao diện Modern Bento Dashboard:**
-  * **Thẻ Active Hero:** Hiển thị tài khoản đang kết nối với Antigravity IDE cùng cụm đồng hồ đo hạn mức SVG (`CircularGauge`) cho từng model (Gemini 4 Neon/Carbon/Hydrogen, Claude Opus/Sonnet 5.5,...), khớp với mục **View Usage** của Antigravity IDE (nhóm dùng chung hạn mức, khung `5H` và `Tuần`), tự động đổi màu theo % quota còn lại và hiển thị đếm ngược **Reset sau ...** cho từng model.
-  * **Thẻ Telemetry Hệ thống:** Trạng thái thực của Antigravity IDE (`Đang hoạt động` / `Đã đóng`), chu kỳ tự động kiểm tra (`Xm` / `Tạm dừng` / `Đang tắt`) và tổng số tài khoản khả dụng.
-  * **Thẻ dự phòng:** Hiển thị 4 model chính kèm đếm ngược reset; khi tài khoản hiện tại gần hết `5H`, banner cảnh báo có nút **chuyển nhanh** sang tài khoản dự phòng còn nhiều hạn mức nhất.
-  * **Chuyển đổi dạng xem:** Hỗ trợ linh hoạt giữa **Dạng lưới thẻ (Grid View)** và **Dạng danh sách gọn (Compact List View)**.
-  * **Rút gọn email thông minh:** Tự động tối ưu không gian thẻ dự phòng, hỗ trợ sao chép email 1-chạm.
-* **Bộ Giám Sát Sức Khỏe Tài Khoản & Cảnh Báo Hạ Cấp (Health & Tier Monitor):**
-  * Tự động phát hiện khi tài khoản bị rớt gói từ **PRO $\to$ FREE** (hết hạn dùng thử, lỗi gia hạn).
-  * Phát hiện phiên đăng nhập Google hết hạn (`needs_relogin`).
-  * Bắn **Native Desktop Notification**, hiển thị banner cảnh báo trên thẻ và kích hoạt icon chấm đỏ cảnh báo trên khay hệ thống.
-* **Đồng bộ ngầm với Antigravity IDE (IDE Account Watcher):**
-  * Tiến trình ngầm siêu nhẹ kiểm tra mỗi 15 giây. Khi bạn đổi tài khoản trực tiếp trong Antigravity IDE, Switcher sẽ tự nhận biết, cập nhật giao diện và gửi thông báo hệ thống.
-* **Tự động kiểm tra hạn mức định kỳ (tiết kiệm request):**
-  * Mặc định **tắt (chỉ kiểm tra thủ công)** để giảm tối đa request nền. Khi bật, app chỉ làm mới hạn mức tài khoản đang dùng khi Antigravity IDE đang chạy theo chu kỳ **60–120 phút** (mặc định **60 phút**) kèm **độ lệch ngẫu nhiên (jitter ±5 phút)** để tránh nhịp gọi đều như script, và cảnh báo khi mức quota phiên $\le$ 5%.
-  * Mở lại cửa sổ hoặc bấm icon Tray **không** gọi API; muốn số liệu mới nhất, bấm icon ⟳ để làm mới thủ công.
-  * **Dự đoán hạn mức 5H offline:** khi mốc reset của khung `5H` đã qua, app hiển thị `~100%` kèm nhãn **Dự đoán** dựa trên lần fetch gần nhất (khung Tuần không bị dự đoán).
-* **Menu Bar Tray thông minh:**
-  * Thanh menu hiển thị % hạn mức thấp nhất của nhóm **Gemini** (ưu tiên `5H`, rồi `Tuần`); tooltip và menu liệt kê từng nhóm kèm **Reset sau ...**, tự cập nhật mỗi phút mà không gọi API.
-  * Menu cập nhật tại chỗ nên không bị nháy hay tắt khi mở.
-* **Chế độ An toàn (Safe Mode), nhãn & bảo vệ tài khoản:** Giãn nhịp *Làm mới tất cả*, xác nhận khi chuyển tài khoản được đánh dấu bảo vệ và cảnh báo khi đổi tài khoản quá nhanh (< 15 phút); gắn nhãn tài khoản và tìm kiếm theo nhãn.
-* **Hộp thoại Cài đặt chuẩn macOS (2-Column Bento):**
-  * Tùy biến ngôn ngữ (**Tiếng Việt** / **English**).
-  * Chế độ hiển thị (**Sáng** / **Tối** / **Hệ thống**).
-  * Bảng màu cá nhân hóa với **12 Themes** (Tokyo Night, Catppuccin, Nord, Dracula, GitHub, Emerald,...).
-  * Kiểm tra cập nhật ứng dụng trực tiếp từ GitHub Releases.
+Email, nhãn, trạng thái bảo vệ, thời điểm lấy và hạn mức nằm trong SQLite trên máy. Tệp này không được mã hóa riêng. Không chia sẻ tệp nếu chưa loại thông tin cá nhân.
 
----
+- macOS · `~/Library/Application Support/Antigravity Switcher/snapshots.sqlite`
+- Windows · `%APPDATA%/Antigravity Switcher/snapshots.sqlite`
+
+Khi mở lần đầu, app nhập một lần các trường cần thiết từ JSON cũ. Bản ghi lỗi bị bỏ qua kèm cảnh báo. Dữ liệu và thông tin xác thực do phiên bản trước lưu vẫn ở nơi cũ. Xóa bản ghi mới chỉ tác động đến SQLite. Hãy thoát bản cũ kể cả dưới khay hệ thống trước khi sử dụng bản mới.
+
+Hướng dẫn này áp dụng cho mã nguồn hiện tại. Các gói phát hành trước đây có thể vẫn dùng cơ chế chuyển phiên.
 
 ## Cài từ file DMG (macOS)
 
@@ -83,10 +68,6 @@ Cả hai hệ điều hành dùng chung các bước sau, trong thư mục dự 
 npm install
 ```
 
-Trước khi build, bạn **không** cần trích xuất hay nhúng OAuth client thủ công. Khi chạy trên máy người dùng, app sẽ tự động đọc OAuth client trực tiếp từ `main.js` của **Antigravity IDE** đã cài (`oauthClient.js`), nên file DMG/EXE phát hành ra hoàn toàn sạch (không chứa bất kỳ credential nào) và tự động cập nhật theo IDE.
-
-> **Ghi chú:** Nếu Antigravity IDE thay đổi cấu trúc gói khiến app không tự đọc được, bạn vẫn có thể truyền thủ công 2 biến môi trường `ANTIGRAVITY_OAUTH_CLIENT_ID` và `ANTIGRAVITY_OAUTH_CLIENT_SECRET` lúc chạy.
-
 Tiến hành build gói ứng dụng:
 
 ```bash
@@ -98,55 +79,6 @@ Chạy chế độ phát triển (Development):
 ```bash
 npm run tauri dev
 ```
-
----
-
-## Hướng dẫn sử dụng
-
-1. **Thêm tài khoản:** Bấm nút **+ Thêm tài khoản** ở thẻ Telemetry. Google Chrome sẽ tự động mở trang đăng nhập Google OAuth. App không bao giờ yêu cầu mật khẩu của bạn.
-2. **Theo dõi hạn mức:** Quota của từng model hiển thị trực tiếp trên vòng đồng hồ SVG ở thẻ Active Hero, kèm thời điểm lấy hạn mức lần cuối và đếm ngược reset. Hạn mức tự động làm mới theo chu kỳ đã chọn (tối thiểu 60 phút) hoặc bạn bấm icon ⟳ để làm mới thủ công. Nếu mốc reset `5H` đã qua, app hiển thị `~100%` (Dự đoán) cho đến lần làm mới tiếp theo.
-3. **Chuyển đổi tài khoản:** 
-   - Bấm nút **Chuyển sang tài khoản này** trên thẻ tài khoản dự phòng mong muốn.
-   - Hoặc click chuột phải vào icon ứng dụng trên thanh Menu / Khay hệ thống và chọn tài khoản.
-   - Switcher thoát Antigravity và Antigravity IDE nếu đang mở, ghi phiên mới vào Keychain và file phiên của Antigravity, rồi mở lại các app đó.
-4. **Bộ lọc & Tìm kiếm:** Sử dụng ô tìm kiếm (`⌘F` trên macOS / `Ctrl+F` trên Windows) để tra cứu nhanh email, nhãn hoặc lọc nhanh theo gói cước (`Tất cả`, `PRO`, `ULTRA`, `FREE`).
-5. **Cài đặt hệ thống:** Bấm icon bánh răng ⚙ trên thanh tiêu đề để tùy biến ngôn ngữ, chế độ hiển thị Sáng/Tối, 12 bảng màu Bento, bật/tắt tự động kiểm tra hạn mức và chọn chu kỳ 60–120 phút.
-
----
-
-## Dữ liệu lưu trữ trên máy
-
-| Nội dung | macOS | Windows |
-| --- | --- | --- |
-| Danh sách tài khoản | `~/Library/Application Support/Antigravity Switcher` | `%APPDATA%\Antigravity Switcher` |
-| Refresh token của app | macOS Keychain, service `antigravity-switcher` | `%APPDATA%\Antigravity Switcher\vault\*.dpapi` (mã hóa Windows DPAPI) |
-| Phiên Antigravity 2.29+ | macOS Keychain (`service: gemini`, `account: antigravity`) & `~/.gemini/jetski-standalone-oauth-token` | — |
-| Phiên Antigravity IDE | SQLite `~/Library/Application Support/Antigravity IDE/User/globalStorage/state.vscdb` | SQLite `%APPDATA%\Antigravity IDE\User\globalStorage\state.vscdb` |
-| Cấu hình giao diện, theme | LocalStorage bên trong webview của ứng dụng | LocalStorage bên trong webview của ứng dụng |
-
-> **Lưu ý bảo mật:** Xóa tài khoản trong Switcher chỉ gỡ tài khoản khỏi danh sách lưu trữ của app. Phiên đang đăng nhập hiện tại trong Antigravity IDE vẫn được giữ nguyên.
-
----
-
-## ⚠️ Lưu ý & Rủi ro khi sử dụng
-
-> **Miễn trừ trách nhiệm:** Đây là công cụ mã nguồn mở độc lập, **không** liên kết hay được bảo trợ bởi Google. Việc sử dụng công cụ do bạn tự cân nhắc và tự chịu trách nhiệm theo Điều khoản Dịch vụ (ToS) của Google / Antigravity.
-
-* **Rủi ro vi phạm Điều khoản Dịch vụ (ToS) & khóa quyền Antigravity:**
-  * Điều khoản của Google Antigravity / Gemini Code Assist nghiêm cấm việc **xoay vòng nhiều tài khoản để vượt giới hạn hạn mức** (*account pooling / quota circumvention*) và việc **dùng công cụ bên thứ 3** can thiệp OAuth token, ghi đè Keychain hoặc gọi trực tiếp các endpoint nội bộ ngoài ứng dụng chính thức.
-  * Hệ thống anti-abuse tự động có thể gắn cờ khi phát hiện nhiều tài khoản luân phiên trên cùng một máy / cùng IP hoặc polling quota liên tục, dẫn đến **chặn quyền truy cập dịch vụ Antigravity** (lỗi `403 PERMISSION_DENIED` hoặc thông báo vi phạm ToS).
-  * Theo chính sách cập nhật của Google, các xử phạt liên quan đến Antigravity thường chỉ **khóa ở cấp dịch vụ Antigravity** (không khóa toàn bộ Gmail, Drive, Photos), tuy nhiên **không có gì đảm bảo 100%** nếu hệ thống đánh giá là lạm dụng nghiêm trọng.
-* **Rủi ro đối với tài khoản trong Google Family Group:**
-  * Gói Google One / Google AI Pro của cả gia đình thường không tự động bị hủy khi một thành viên bị chặn Antigravity, nhưng **có rủi ro bị quét dây chuyền (cascade ban)** cho nhiều tài khoản trong cùng Family nếu dùng chung một thiết bị / IP để luân phiên gom quota.
-  * Nếu tài khoản bị gắn cờ là **Family Manager (chủ nhóm trả tiền)**, rủi ro ảnh hưởng tới quyền lợi chia sẻ của cả nhóm sẽ cao hơn.
-* **Khuyến nghị giảm thiểu rủi ro:**
-  * **Không** đưa tài khoản Google chính quan trọng (chứa Gmail, Drive, thanh toán) hoặc tài khoản chủ Family vào vòng xoay nhiều tài khoản.
-  * Tránh cày cạn quota rồi chuyển liên tiếp qua nhiều tài khoản trên cùng một máy / IP.
-  * Nên tắt hoặc giãn dài chu kỳ **tự động kiểm tra hạn mức nền** và hạn chế bấm làm mới toàn bộ tài khoản liên tục.
-* **Khiếu nại nếu tài khoản bị khóa nhầm:**
-  1. Vào [Google Account Permissions](https://myaccount.google.com/permissions) gỡ quyền các công cụ/app bên thứ 3 không chính thức (nếu có) và quay lại dùng Antigravity IDE chính thức.
-  2. Bấm nút **Submit an appeal** ngay trên màn hình báo lỗi (đăng nhập đúng tài khoản bị khóa), gửi kèm **Error ID** và trình bày ngắn gọn mục đích lập trình hợp lệ.
-  3. **Chỉ gửi 1 lần duy nhất** (gửi lặp lại sẽ bị đẩy xuống cuối hàng đợi); thời gian xử lý thông thường khoảng **48–72 giờ**.
 
 ---
 

@@ -4,6 +4,7 @@ import {
   isAccountCritical,
   primaryRowsForWindow,
   rowsForWindow,
+  modelNames,
   type AccountRecord,
   type QuotaWindow,
 } from "../filterAccounts";
@@ -18,19 +19,12 @@ interface ActiveHeroSectionProps {
   now_ms: number;
   locale: Locale;
   controls_locked: boolean;
-  is_current_refreshing: boolean;
+  busy: boolean;
+  on_refresh: () => void;
   hero_copied: boolean;
-  ide_running: boolean;
-  auto_check_quota: boolean;
-  auto_check_interval_minutes: number;
-  safe_mode: boolean;
-  best_reserve: { account: AccountRecord; percent: number } | null;
   on_copy_email: (email: string) => void;
-  on_refresh_one: (account_id: string) => void;
   on_open_models: (account_id: string) => void;
   on_edit_meta: (account: AccountRecord) => void;
-  on_start_oauth: () => void;
-  on_switch_reserve: (account: AccountRecord) => void;
 }
 
 export function ActiveHeroSection({
@@ -40,19 +34,12 @@ export function ActiveHeroSection({
   now_ms,
   locale,
   controls_locked,
-  is_current_refreshing,
+  busy,
+  on_refresh,
   hero_copied,
-  ide_running,
-  auto_check_quota,
-  auto_check_interval_minutes,
-  safe_mode,
-  best_reserve,
   on_copy_email,
-  on_refresh_one,
   on_open_models,
   on_edit_meta,
-  on_start_oauth,
-  on_switch_reserve,
 }: ActiveHeroSectionProps) {
   const t = (key: Parameters<typeof translate>[1], values?: Record<string, string>) =>
     translate(locale, key, values);
@@ -61,20 +48,15 @@ export function ActiveHeroSection({
     ? primaryRowsForWindow(current_account, quota_window, 4, now_ms)
     : [];
   const is_current_critical = current_account ? isAccountCritical(current_account, now_ms) : false;
-  const has_current_health_warning = current_account
-    ? current_account.tier_downgraded || current_account.needs_relogin || is_current_critical
-    : false;
-
   return (
     <section className="bento-hero-grid" aria-label="Bento Hero Dashboard">
       {current_account ? (
-        <article className="bento-tile bento-active-tile" aria-label={t("connected_ide")}>
+        <article className="bento-tile bento-active-tile" aria-label={t("latest_snapshot")}>
           <div className="bento-tile-head">
             <div className="bento-active-info">
               <div className="bento-status-row">
                 <span className="bento-status-pill">
-                  <span className="pulse-dot" aria-hidden="true" />
-                  {t("connected_ide")}
+                  {t("latest_snapshot")}
                 </span>
                 {current_account.tier ? (
                   <span className={`tier-badge ${current_account.tier.toLowerCase()}`}>
@@ -89,7 +71,7 @@ export function ActiveHeroSection({
                     🛡️ {t("protected_badge")}
                   </span>
                 ) : null}
-                {has_current_health_warning ? (
+                {is_current_critical ? (
                   <span className="bento-health-badge">⚠️ {t("needs_attention")}</span>
                 ) : null}
               </div>
@@ -109,6 +91,7 @@ export function ActiveHeroSection({
                   className="bento-copy-btn"
                   title={t("edit_account_meta")}
                   aria-label={t("edit_account_meta")}
+                  disabled={controls_locked}
                   onClick={() => on_edit_meta(current_account)}
                 >
                   <ActionIcon icon_name="tag" />
@@ -118,53 +101,15 @@ export function ActiveHeroSection({
                 <QuotaFetchedLabel iso={current_account.quota_refreshed_at} now_ms={now_ms} locale={locale} />
               </div>
             </div>
-
-            <div className="bento-active-actions">
-              <button
-                type="button"
-                className={is_current_refreshing ? "bento-refresh-btn is-loading" : "bento-refresh-btn"}
-                disabled={controls_locked}
-                aria-busy={is_current_refreshing}
-                onClick={() => on_refresh_one(current_account.id)}
-              >
-                <ActionIcon icon_name="refresh" />
-                <span>{is_current_refreshing ? t("refreshing") : t("refresh_quota")}</span>
-              </button>
-            </div>
           </div>
 
           <div className="bento-banners">
-            {current_account.tier_downgraded ? (
-              <div className="tier-downgrade-banner" role="alert">
-                <span className="critical-quota-icon">⚠️</span>
-                <span>{t("tier_downgrade_warning")}</span>
-              </div>
-            ) : null}
             {is_current_critical ? (
               <div className="critical-quota-banner" role="alert">
                 <div className="critical-quota-text">
                   <span className="critical-quota-icon">🚨</span>
                   <span>{t("quota_critical_warning")}</span>
                 </div>
-                {best_reserve ? (
-                  <button
-                    type="button"
-                    className="critical-quick-switch-btn"
-                    disabled={controls_locked}
-                    onClick={() => on_switch_reserve(best_reserve.account)}
-                  >
-                    {t("quick_switch_reserve", {
-                      label: best_reserve.account.label?.trim() || best_reserve.account.email.split("@")[0],
-                      pct: String(best_reserve.percent),
-                    })}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-            {current_account.needs_relogin ? (
-              <div className="relogin-banner" role="alert">
-                <span className="critical-quota-icon">🔑</span>
-                <span>{t("account_relogin_warning")}</span>
               </div>
             ) : null}
           </div>
@@ -175,9 +120,9 @@ export function ActiveHeroSection({
             <>
               <div className="bento-gauges-row">
                 {current_primary_rows.map((row) => {
-                  const reset_status = formatResetLabel(row.reset_at, now_ms, t("quota_ready"));
-                  const reset_text = row.is_estimated
-                    ? t("estimated_reset_badge")
+                  const reset_status = formatResetLabel(row.reset_at, now_ms, t("unknown_reset"));
+                  const reset_text = row.reset_passed
+                    ? t("elapsed_reset")
                     : reset_status.is_countdown
                       ? t("resets_in_short", { time: reset_status.text })
                       : reset_status.text;
@@ -188,9 +133,9 @@ export function ActiveHeroSection({
                       percent={row.percent_remaining}
                       reset_text={reset_text}
                       window_label={row.window === "5h" ? "5H" : t("week")}
-                      pool_group={row.pool_group}
-                      is_estimated={row.is_estimated}
-                      estimated_tooltip={row.is_estimated ? t("estimated_reset_tooltip") : undefined}
+                      pool_group={row.pool_group === row.model_name ? undefined : row.pool_group}
+                      reset_passed={row.reset_passed}
+                      elapsed_tooltip={row.reset_passed ? t("elapsed_help") : undefined}
                     />
                   );
                 })}
@@ -202,7 +147,7 @@ export function ActiveHeroSection({
                     className="bento-view-models-btn"
                     onClick={() => on_open_models(current_account.id)}
                   >
-                    <span>{t("view_all_models", { count: String(current_rows.length) })}</span>
+                    <span>{t("view_all_models", { count: String(modelNames(current_rows).length) })}</span>
                     <span aria-hidden="true">›</span>
                   </button>
                 </div>
@@ -221,51 +166,27 @@ export function ActiveHeroSection({
 
       <aside className="bento-tile bento-telemetry-tile">
         <div className="bento-telemetry-head">
-          <span className="bento-telemetry-badge">⚡ TELEMETRY</span>
-          <h3 className="bento-telemetry-title">{t("system_status")}</h3>
+          <span className="bento-telemetry-badge">LOCAL</span>
+          <h3 className="bento-telemetry-title">{t("local_snapshots")}</h3>
         </div>
-
         <div className="bento-telemetry-metrics">
-          <div className="bento-metric-row">
-            <span className="bento-metric-label">Antigravity IDE</span>
-            <span className={`bento-metric-value ${ide_running ? "active-val" : "stopped-val"}`}>
-              <span className={ide_running ? "pulse-dot-sm" : "stopped-dot-sm"} aria-hidden="true" />
-              {ide_running ? t("ide_running_status") : t("ide_stopped_status")}
-            </span>
-          </div>
-          <div className="bento-metric-row">
-            <span className="bento-metric-label">{t("auto_check_quota")}</span>
-            <span className="bento-metric-value mono">
-              {!auto_check_quota
-                ? t("auto_check_off")
-                : ide_running
-                  ? `${auto_check_interval_minutes}m`
-                  : t("auto_check_paused")}
-            </span>
-          </div>
+          <p className="muted">{t("snapshot_help")}</p>
           <div className="bento-metric-row">
             <span className="bento-metric-label">{t("available_accounts")}</span>
             <span className="bento-metric-value mono font-bold">{accounts_count}</span>
-          </div>
-          <div className="bento-metric-row">
-            <span className="bento-metric-label">{t("safe_mode").split(" (")[0]}</span>
-            <span className={`bento-metric-value ${safe_mode ? "active-val" : ""}`}>
-              {safe_mode
-                ? `🛡️ ${locale === "vi" ? "Bật" : "On"}`
-                : locale === "vi"
-                  ? "Tắt"
-                  : "Off"}
-            </span>
           </div>
         </div>
 
         <button
           type="button"
           className="bento-telemetry-add-btn"
-          onClick={on_start_oauth}
+          disabled={controls_locked}
+          aria-busy={busy}
+          title={t("refresh_session_hint")}
+          onClick={on_refresh}
         >
-          <ActionIcon icon_name="plus" />
-          <span>{t("add_account")}</span>
+          <ActionIcon icon_name="refresh" />
+          <span>{busy ? t("refreshing") : t("read_cli")}</span>
         </button>
       </aside>
     </section>

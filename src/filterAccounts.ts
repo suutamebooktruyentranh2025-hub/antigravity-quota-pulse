@@ -3,23 +3,23 @@ export type TierFilter = "ALL" | "PRO" | "ULTRA" | "FREE";
 export type SortMode = "default" | "quota_desc" | "reset_asc";
 export type QuotaTone = "success" | "warning" | "error";
 
-export const SWITCH_COOLDOWN_MS = 15 * 60 * 1000;
 export interface QuotaRow {
   model_name: string;
+  models?: string[];
   window: string;
   percent_remaining: number;
   reset_at: string;
   pool_group?: string | null;
   is_primary?: boolean;
   disabled?: boolean;
-  is_estimated?: boolean;
+  reset_passed?: boolean;
 }
 
 export interface QuotaPoolGroup {
   pool_name: string;
   percent_remaining: number;
   reset_at: string;
-  is_estimated?: boolean;
+  reset_passed?: boolean;
   rows: QuotaRow[];
 }
 
@@ -31,9 +31,6 @@ export interface AccountRecord {
   quota_refreshed_at: string | null;
   created_at: string;
   last_used_at: string | null;
-  needs_relogin: boolean;
-  last_error: string | null;
-  tier_downgraded?: boolean;
   label?: string | null;
   protected?: boolean;
 }
@@ -110,7 +107,7 @@ function earliestResetMs(account: AccountRecord, quota_window: QuotaWindow, now_
       continue;
     }
     const ms = Date.parse(row.reset_at);
-    if (!Number.isNaN(ms) && ms >= now_ms - 60_000 && ms < earliest) {
+    if (!Number.isNaN(ms) && ms > now_ms && ms < earliest) {
       earliest = ms;
     }
   }
@@ -148,17 +145,6 @@ export function sortAccounts(
   return indexed.map((entry) => entry.account);
 }
 
-export function isRapidSwitch(
-  last_switch_ms: number | null,
-  now_ms: number,
-  safe_mode: boolean,
-): boolean {
-  if (!safe_mode || last_switch_ms === null) {
-    return false;
-  }
-  return now_ms >= last_switch_ms && now_ms - last_switch_ms < SWITCH_COOLDOWN_MS;
-}
-
 export function quotaTone(percent_remaining: number): QuotaTone {
   if (percent_remaining >= 50) {
     return "success";
@@ -170,14 +156,14 @@ export function quotaTone(percent_remaining: number): QuotaTone {
 }
 
 export function resolveQuotaRow(row: QuotaRow, now_ms: number): QuotaRow {
-  if (row.disabled || row.window !== "5h" || row.percent_remaining >= 100) {
+  if (row.disabled || !["5h", "weekly"].includes(row.window)) {
     return row;
   }
   const reset_ms = Date.parse(row.reset_at);
   if (Number.isNaN(reset_ms) || reset_ms <= 0 || reset_ms > now_ms) {
     return row;
   }
-  return { ...row, percent_remaining: 100, reset_at: "", is_estimated: true };
+  return { ...row, reset_passed: true };
 }
 
 export function rowsForWindow(
@@ -207,6 +193,10 @@ export function primaryRowsForWindow(
   return rows.slice(0, max_count);
 }
 
+export function modelNames(rows: QuotaRow[]): string[] {
+  return [...new Set(rows.flatMap((row) => row.models?.length ? row.models : [row.model_name]))];
+}
+
 export function groupQuotaByPool(rows: QuotaRow[], fallback_pool_name: string): QuotaPoolGroup[] {
   const groups: QuotaPoolGroup[] = [];
   const index_by_name = new Map<string, number>();
@@ -219,9 +209,9 @@ export function groupQuotaByPool(rows: QuotaRow[], fallback_pool_name: string): 
       group.rows.push(row);
       if (row.percent_remaining < group.percent_remaining) {
         group.percent_remaining = row.percent_remaining;
-        group.is_estimated = row.is_estimated;
+        group.reset_passed = row.reset_passed;
       } else if (row.percent_remaining === group.percent_remaining) {
-        group.is_estimated = group.is_estimated || row.is_estimated;
+        group.reset_passed = group.reset_passed || row.reset_passed;
       }
       const row_ms = Date.parse(row.reset_at);
       const group_ms = Date.parse(group.reset_at);
@@ -234,7 +224,7 @@ export function groupQuotaByPool(rows: QuotaRow[], fallback_pool_name: string): 
         pool_name,
         percent_remaining: row.percent_remaining,
         reset_at: row.reset_at,
-        is_estimated: row.is_estimated,
+        reset_passed: row.reset_passed,
         rows: [row],
       });
     }
@@ -248,7 +238,7 @@ export function isAccountCritical(account: AccountRecord, now_ms?: number): bool
   if (rows_5h.length === 0) {
     return false;
   }
-  return rows_5h.every((q) => q.percent_remaining <= 5);
+  return rows_5h.every((q) => !q.reset_passed && q.percent_remaining <= 5);
 }
 
 export function isReadyResetAt(reset_at: string): boolean {
@@ -292,59 +282,4 @@ export function formatResetLabel(
     text: isReadyResetAt(reset_at) ? ready_label : fallback,
     is_countdown: false,
   };
-}
-
-export function minPercentForWindow(
-  account: AccountRecord,
-  window: QuotaWindow = "5h",
-  now_ms?: number,
-): number | null {
-  const rows = rowsForWindow(account, window, now_ms);
-  if (rows.length === 0) {
-    return null;
-  }
-  return Math.min(...rows.map((row) => row.percent_remaining));
-}
-
-function tierRank(tier: string | null): number {
-  const upper = (tier ?? "").trim().toUpperCase();
-  if (upper === "ULTRA") return 3;
-  if (upper === "PRO") return 2;
-  if (upper === "FREE") return 1;
-  return 0;
-}
-
-export function bestReserveAccount(
-  accounts: AccountRecord[],
-  current_id: string | null,
-  window: QuotaWindow = "5h",
-  now_ms?: number,
-): AccountRecord | null {
-  const candidates = accounts
-    .filter((account) => account.id !== current_id && !account.needs_relogin)
-    .map((account) => {
-      const rows = rowsForWindow(account, window, now_ms);
-      if (rows.length === 0) {
-        return null;
-      }
-      const min_pct = Math.min(...rows.map((row) => row.percent_remaining));
-      if (min_pct <= 5) {
-        return null;
-      }
-      const avg_pct = rows.reduce((sum, row) => sum + row.percent_remaining, 0) / rows.length;
-      return { account, min_pct, avg_pct, tier_rank: tierRank(account.tier) };
-    })
-    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
-
-  if (candidates.length === 0) {
-    return null;
-  }
-
-  candidates.sort((a, b) => {
-    if (b.min_pct !== a.min_pct) return b.min_pct - a.min_pct;
-    if (b.avg_pct !== a.avg_pct) return b.avg_pct - a.avg_pct;
-    return b.tier_rank - a.tier_rank;
-  });
-
-  return candidates[0].account;
 }

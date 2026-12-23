@@ -4,6 +4,7 @@ import {
   lockedModelsForAccount,
   quotaTone,
   rowsForWindow,
+  modelNames,
   type AccountRecord,
   type QuotaWindow,
 } from "../filterAccounts";
@@ -73,9 +74,9 @@ export function ModelsModal({
             <>
               {pools.map((pool) => {
                 const tone = quotaTone(pool.percent_remaining);
-                const reset_status = formatResetLabel(pool.reset_at, now_ms, t("quota_ready"));
-                const reset_line = pool.is_estimated
-                  ? t("estimated_reset_tooltip")
+                const reset_status = formatResetLabel(pool.reset_at, now_ms, t("unknown_reset"));
+                const reset_line = pool.reset_passed
+                  ? t("elapsed_help")
                   : reset_status.is_countdown
                     ? t("resets_in", { time: reset_status.text })
                     : reset_status.text;
@@ -87,7 +88,6 @@ export function ModelsModal({
                         <span className="models-pool-shared-badge">{t("shared_quota_pool")}</span>
                       </div>
                       <span className="models-pool-pct mono">
-                        {pool.is_estimated ? "~" : ""}
                         {pool.percent_remaining}%
                       </span>
                     </div>
@@ -99,10 +99,10 @@ export function ModelsModal({
                     </div>
                     <div className="models-pool-reset">{reset_line}</div>
                     <ul className="models-pool-list">
-                      {pool.rows.map((row) => (
-                        <li key={`${pool.pool_name}-${row.model_name}`} className="models-pool-item">
+                      {modelNames(pool.rows).map((name) => (
+                        <li key={name} className="models-pool-item">
                           <span className="models-pool-item-dot" aria-hidden="true" />
-                          <span className="models-pool-item-name">{row.model_name}</span>
+                          <span className="models-pool-item-name">{name}</span>
                         </li>
                       ))}
                     </ul>

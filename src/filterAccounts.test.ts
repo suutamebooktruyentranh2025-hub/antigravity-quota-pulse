@@ -1,20 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
-  bestReserveAccount,
   resolveQuotaRow,
   countTiers,
   formatResetCountdown,
   formatResetLabel,
   groupQuotaByPool,
   isAccountCritical,
-  isRapidSwitch,
   isReadyResetAt,
   lockedModelsForAccount,
   primaryRowsForWindow,
   quotaTone,
   rowsForWindow,
   sortAccounts,
-  SWITCH_COOLDOWN_MS,
   visibleAccounts,
   type AccountRecord,
 } from "./filterAccounts";
@@ -31,8 +28,6 @@ const accounts: AccountRecord[] = [
     quota_refreshed_at: null,
     created_at: "2026-10-09T00:00:00Z",
     last_used_at: null,
-    needs_relogin: false,
-    last_error: null,
   },
   {
     id: "2",
@@ -42,8 +37,6 @@ const accounts: AccountRecord[] = [
     quota_refreshed_at: null,
     created_at: "2026-10-09T00:00:00Z",
     last_used_at: null,
-    needs_relogin: false,
-    last_error: null,
   },
   {
     id: "3",
@@ -53,8 +46,6 @@ const accounts: AccountRecord[] = [
     quota_refreshed_at: null,
     created_at: "2026-10-09T00:00:00Z",
     last_used_at: null,
-    needs_relogin: false,
-    last_error: null,
   },
   {
     id: "4",
@@ -64,8 +55,6 @@ const accounts: AccountRecord[] = [
     quota_refreshed_at: null,
     created_at: "2026-10-09T00:00:00Z",
     last_used_at: null,
-    needs_relogin: false,
-    last_error: null,
   },
 ];
 
@@ -129,8 +118,6 @@ describe("account filters", () => {
       quota_refreshed_at: null,
       created_at: "2026-10-09T08:00:00Z",
       last_used_at: null,
-      needs_relogin: false,
-      last_error: null,
     };
     expect(isAccountCritical(safe_account)).toBe(false);
 
@@ -171,8 +158,6 @@ describe("account filters", () => {
       quota_refreshed_at: null,
       created_at: "2026-11-30T00:00:00Z",
       last_used_at: null,
-      needs_relogin: false,
-      last_error: null,
     };
 
     const primary = primaryRowsForWindow(rich_account, "5h", 4);
@@ -232,134 +217,13 @@ describe("account filters", () => {
     ]);
   });
 
-  it("detects rapid consecutive switches only when safe mode is enabled", () => {
-    const base = 1_700_000_000_000;
-    expect(isRapidSwitch(null, base, true)).toBe(false);
-    expect(isRapidSwitch(base - 60_000, base, true)).toBe(true);
-    expect(isRapidSwitch(base - 60_000, base, false)).toBe(false);
-    expect(isRapidSwitch(base - SWITCH_COOLDOWN_MS - 1, base, true)).toBe(false);
-  });
-
-  it("picks the highest-quota eligible reserve account and excludes current, relogin, and depleted accounts", () => {
-    const base_account: AccountRecord = {
-      id: "cur",
-      email: "cur@example.com",
-      tier: "PRO",
-      quota: [{ model_name: "Flash", window: "5h", percent_remaining: 0, reset_at: "" }],
-      quota_refreshed_at: null,
-      created_at: "2026-10-09T00:00:00Z",
-      last_used_at: null,
-      needs_relogin: false,
-      last_error: null,
-    };
-    const relogin_high: AccountRecord = {
-      ...base_account,
-      id: "relogin",
-      email: "relogin@example.com",
-      needs_relogin: true,
-      quota: [{ model_name: "Flash", window: "5h", percent_remaining: 100, reset_at: "" }],
-    };
-    const depleted: AccountRecord = {
-      ...base_account,
-      id: "depleted",
-      email: "depleted@example.com",
-      quota: [{ model_name: "Flash", window: "5h", percent_remaining: 5, reset_at: "" }],
-    };
-    const free_tie: AccountRecord = {
-      ...base_account,
-      id: "free-tie",
-      email: "free@example.com",
-      tier: "FREE",
-      quota: [
-        { model_name: "Flash", window: "5h", percent_remaining: 80, reset_at: "" },
-        { model_name: "Pro", window: "5h", percent_remaining: 80, reset_at: "" },
-      ],
-    };
-    const pro_tie: AccountRecord = {
-      ...base_account,
-      id: "pro-tie",
-      email: "pro@example.com",
-      tier: "PRO",
-      quota: [
-        { model_name: "Flash", window: "5h", percent_remaining: 80, reset_at: "" },
-        { model_name: "Pro", window: "5h", percent_remaining: 80, reset_at: "" },
-      ],
-    };
-    const lower_pro: AccountRecord = {
-      ...base_account,
-      id: "lower-pro",
-      email: "lower@example.com",
-      tier: "PRO",
-      quota: [{ model_name: "Flash", window: "5h", percent_remaining: 40, reset_at: "" }],
-    };
-
-    expect(
-      bestReserveAccount([base_account, relogin_high, depleted, lower_pro, free_tie, pro_tie], "cur", "5h")?.id,
-    ).toBe("pro-tie");
-    expect(bestReserveAccount([base_account, relogin_high, depleted], "cur", "5h")).toBeNull();
-  });
-
-  it("predicts a full 5h quota once the last known reset time has passed", () => {
-    const now_ms = Date.parse("2026-12-14T09:05:00Z");
-    const stale_5h = {
-      model_name: "Gemini 4 Neon",
-      window: "5h",
-      percent_remaining: 25,
-      reset_at: "2026-12-14T09:00:00Z",
-    };
-    expect(resolveQuotaRow(stale_5h, now_ms)).toEqual({
-      ...stale_5h,
-      percent_remaining: 100,
-      reset_at: "",
-      is_estimated: true,
-    });
-    // future reset stays as fetched
-    const future = { ...stale_5h, reset_at: "2026-12-14T10:00:00Z" };
-    expect(resolveQuotaRow(future, now_ms)).toEqual(future);
-    // weekly is never predicted
-    const weekly = { ...stale_5h, window: "weekly" };
-    expect(resolveQuotaRow(weekly, now_ms)).toEqual(weekly);
-    // already full is not flagged
-    const full = { ...stale_5h, percent_remaining: 100 };
-    expect(resolveQuotaRow(full, now_ms)).toEqual(full);
-    // missing reset time stays as fetched
-    const no_reset = { ...stale_5h, reset_at: "" };
-    expect(resolveQuotaRow(no_reset, now_ms)).toEqual(no_reset);
-
-    const account: AccountRecord = {
-      id: "a",
-      email: "a@example.com",
-      tier: "PRO",
-      quota: [stale_5h],
-      quota_refreshed_at: null,
-      created_at: "2026-12-14T00:00:00Z",
-      last_used_at: null,
-      needs_relogin: false,
-      last_error: null,
-    };
-    expect(rowsForWindow(account, "5h")[0].percent_remaining).toBe(25);
-
-    // pool aggregation takes the minimum row (matches the tray), not the first row
-    const pool_rows = [
-      resolveQuotaRow(stale_5h, now_ms),
-      { ...stale_5h, model_name: "B", percent_remaining: 40, reset_at: "2026-12-14T12:00:00Z" },
-    ];
-    const grouped = groupQuotaByPool(pool_rows, "Other");
-    expect(grouped).toHaveLength(1);
-    expect(grouped[0].percent_remaining).toBe(40);
-    expect(grouped[0].reset_at).toBe("2026-12-14T12:00:00Z");
-    expect(grouped[0].is_estimated).toBeFalsy();
-
-    // an estimated row does not win the earliest-reset sort
-    const early = { ...account, id: "e", quota: [{ ...stale_5h, reset_at: "2026-12-14T09:04:30Z" }] };
-    const later = {
-      ...account,
-      id: "l",
-      quota: [{ ...stale_5h, reset_at: "2026-12-14T11:00:00Z" }],
-    };
-    expect(sortAccounts([early, later], "reset_asc", "5h", now_ms).map((a) => a.id)).toEqual(["l", "e"]);
-    expect(rowsForWindow(account, "5h", now_ms)[0].percent_remaining).toBe(100);
-    expect(isAccountCritical({ ...account, quota: [{ ...stale_5h, percent_remaining: 2 }] })).toBe(true);
-    expect(isAccountCritical({ ...account, quota: [{ ...stale_5h, percent_remaining: 2 }] }, now_ms)).toBe(false);
+  it("marks elapsed 5h and weekly windows without inventing a refill", () => {
+    for (const window of ["5h", "weekly"]) {
+      const row = {model_name:"Gemini",window,percent_remaining:25,reset_at:"2026-12-23T10:00:00Z"};
+      const now = Date.parse(row.reset_at);
+      expect(resolveQuotaRow(row, now-1)).toEqual(row);
+      expect(resolveQuotaRow(row, now)).toEqual({...row, reset_passed:true});
+      expect(resolveQuotaRow({...row,reset_at:""}, now).percent_remaining).toBe(25);
+    }
   });
 });

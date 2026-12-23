@@ -9,12 +9,6 @@ test("a missing language stays Vietnamese", () => {
 
 test("english replaces placeholders and known host messages", () => {
   expect(translate("en", "delete_title", { email: "ada@example.com" })).toBe("Delete ada@example.com?");
-  expect(translate("en", "connected_ide")).toBe("Connected to Antigravity IDE");
-  expect(translate("vi", "connected_ide")).toBe("Đang kết nối Antigravity IDE");
-  expect(translate("vi", "system_status")).toBe("Trạng thái hệ thống");
-  expect(translate("en", "system_status")).toBe("System Status");
-  expect(translate("vi", "current")).toBe("Hiện tại");
-  expect(translate("en", "current")).toBe("Current");
   expect(translate("vi", "dashboard_title")).toBe("Bảng điều khiển tài khoản");
   expect(translate("en", "dashboard_title")).toBe("Account Dashboard");
   expect(translate("vi", "settings_general")).toBe("Chung & Hạn mức");
@@ -27,30 +21,32 @@ test("english replaces placeholders and known host messages", () => {
   expect(translate("en", "quota_window_default")).toBe("Default quota window");
   expect(translate("vi", "recommended")).toBe("Khuyên dùng");
   expect(translate("en", "recommended")).toBe("Recommended");
-  expect(translate("vi", "switch_to_this_account")).toBe("Chuyển sang tài khoản này");
   expect(translate("vi", "view_all_models", { count: "5" })).toBe("Xem tất cả (5)");
   expect(translate("en", "view_all_models", { count: "5" })).toBe("View all (5)");
   expect(translate("vi", "supported_models_title")).toBe("Model hỗ trợ");
   expect(translate("en", "supported_models_title")).toBe("Supported Models");
-  expect(translate("vi", "no_active_account")).toBe("Chưa kết nối tài khoản nào");
-  expect(translate("en", "no_active_account")).toBe("No active account connected");
-  expect(translate("en", "safe_mode")).toBe("Safe Mode (Anti-Abuse Guard)");
+  expect(translate("vi", "no_active_account")).toBe("Chưa có bản ghi hạn mức");
+  expect(translate("en", "no_active_account")).toBe("No saved usage yet");
   expect(translate("vi", "protected_badge")).toBe("Được bảo vệ");
   expect(translate("vi", "resets_in_short", { time: "2h 46m" })).toBe("Reset sau 2h 46m");
   expect(translate("en", "resets_in_short", { time: "5d 19h" })).toBe("Resets in 5d 19h");
-  expect(translate("vi", "estimated_reset_badge")).toBe("Dự đoán");
-  expect(translate("en", "estimated_reset_badge")).toBe("Est.");
-  expect(translate("vi", "estimated_reset_tooltip")).toContain("dự đoán");
-  expect(translate("en", "estimated_reset_tooltip")).toContain("estimated");
-  expect(
-    localizeHostMessage(
-      "en",
-      "Vừa làm mới toàn bộ xong. Đợi 45s để tránh gửi yêu cầu quá dày.",
-    ),
-  ).toBe("Recently refreshed all accounts. Wait 45s to avoid excessive requests.");
-  expect(localizeHostMessage("en", "Máy chưa cài Antigravity IDE.")).toBe("Antigravity IDE is not installed.");
-  expect(localizeHostMessage("en", "Không thấy tài khoản sample-pro.")).toBe("Account sample-pro was not found.");
-  expect(localizeHostMessage("vi", "Máy chưa cài Antigravity IDE.")).toBe("Máy chưa cài Antigravity IDE.");
+  expect(translate("vi", "elapsed_reset")).toBe("Đã qua giờ reset");
+  expect(translate("en", "elapsed_reset")).toBe("Reset time passed");
+  expect(translate("en", "assign_cli")).toContain("email");
+  expect(translate("vi", "read_cli")).toBe("Làm mới từ CLI");
+  expect(translate("vi", "auto_refresh_cli")).toBeTruthy();
+  expect(translate("en", "auto_refresh_cli")).toBeTruthy();
+  expect(translate("vi", "auto_refresh_cli_desc")).toBeTruthy();
+  expect(translate("en", "auto_refresh_cli_desc")).toBeTruthy();
+  expect(translate("vi", "auto_refresh_off")).toBe("Tắt");
+  expect(translate("en", "auto_refresh_off")).toBe("Off");
+  expect(translate("vi", "auto_refresh_minutes", { minutes: "30" })).toBe("30p");
+  expect(translate("en", "auto_refresh_minutes", { minutes: "30" })).toBe("30m");
+  expect(translate("vi", "tray_cooldown")).toBeTruthy();
+  expect(translate("en", "tray_cooldown")).toBeTruthy();
+  expect(translate("vi", "tray_cooldown_desc")).toBeTruthy();
+  expect(translate("en", "tray_cooldown_desc")).toBeTruthy();
+  expect(localizeHostMessage("en", "snapshot_io")).toBe("Could not read or save local data.");
   expect(localizeHostMessage("en", "unexpected detail")).toBe("unexpected detail");
 });
 

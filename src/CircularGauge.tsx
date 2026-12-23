@@ -2,7 +2,7 @@ import { quotaTone } from "./filterAccounts";
 
 export function clampPercent(value: number): number {
   if (Number.isNaN(value) || !Number.isFinite(value)) return 0;
-  return Math.max(0, Math.min(100, Math.round(value)));
+  return Math.max(0, Math.min(100, Math.round(value * 100) / 100));
 }
 
 export function dialStrokeDash(percent: number): string {
@@ -15,8 +15,8 @@ export interface CircularGaugeProps {
   reset_text: string;
   window_label: string;
   pool_group?: string | null;
-  is_estimated?: boolean;
-  estimated_tooltip?: string;
+  reset_passed?: boolean;
+  elapsed_tooltip?: string;
 }
 
 export function CircularGauge({
@@ -25,13 +25,13 @@ export function CircularGauge({
   reset_text,
   window_label,
   pool_group,
-  is_estimated,
-  estimated_tooltip,
+  reset_passed,
+  elapsed_tooltip,
 }: CircularGaugeProps) {
   const safe_pct = clampPercent(percent);
   const tone = quotaTone(safe_pct);
   const base_title = pool_group ? `${model_name} • ${pool_group}` : model_name;
-  const title = is_estimated && estimated_tooltip ? `${base_title} — ${estimated_tooltip}` : base_title;
+  const title = reset_passed && elapsed_tooltip ? `${base_title} — ${elapsed_tooltip}` : base_title;
 
   return (
     <div className={`bento-gauge-item ${tone}`} title={title}>
@@ -53,7 +53,6 @@ export function CircularGauge({
           />
         </svg>
         <span className="bento-dial-pct mono">
-          {is_estimated ? "~" : ""}
           {safe_pct}%
         </span>
       </div>

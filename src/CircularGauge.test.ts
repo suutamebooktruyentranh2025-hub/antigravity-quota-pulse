@@ -10,6 +10,11 @@ describe("clampPercent", () => {
     expect(clampPercent(100)).toBe(100);
   });
 
+  it("preserves the two decimal places reported by the CLI", () => {
+    expect(clampPercent(96.93)).toBe(96.93);
+    expect(clampPercent(14.60001)).toBe(14.6);
+  });
+
   it("handles non-finite values safely", () => {
     expect(clampPercent(Number.NaN)).toBe(0);
   });

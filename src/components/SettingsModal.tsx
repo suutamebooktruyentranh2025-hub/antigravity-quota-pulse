@@ -1,7 +1,12 @@
-import { autoCheckIntervalOptions } from "../checkInterval";
 import type { ColorScheme, ResolvedScheme } from "../colorScheme";
 import type { QuotaWindow } from "../filterAccounts";
 import { themeDescriptionKey, translate, type Locale, type MessageKey } from "../locale";
+import {
+  AUTO_REFRESH_OPTIONS,
+  TRAY_COOLDOWN_OPTIONS,
+  type AutoRefreshMinutes,
+  type TrayCooldownMinutes,
+} from "../refreshGate";
 import { DEFAULT_THEME_PRESET, THEME_PRESETS } from "../themePresets";
 import appLogo from "../assets/logo.png";
 
@@ -14,9 +19,8 @@ interface SettingsModalProps {
   resolved_scheme: ResolvedScheme;
   theme_preset: string;
   quota_window: QuotaWindow;
-  auto_check_quota: boolean;
-  auto_check_interval_minutes: number;
-  safe_mode: boolean;
+  auto_refresh_minutes: AutoRefreshMinutes;
+  tray_cooldown_minutes: TrayCooldownMinutes;
   launch_at_login: boolean;
   app_version: string | null;
   checking_update: boolean;
@@ -26,12 +30,10 @@ interface SettingsModalProps {
   on_change_color_scheme: (scheme: ColorScheme) => void;
   on_change_theme_preset: (preset: string) => void;
   on_change_quota_window: (window: QuotaWindow) => void;
-  on_toggle_auto_check: (enabled: boolean) => void;
-  on_change_check_interval: (minutes: number) => void;
-  on_toggle_safe_mode: (enabled: boolean) => void;
+  on_change_auto_refresh_minutes: (minutes: AutoRefreshMinutes) => void;
+  on_change_tray_cooldown_minutes: (minutes: TrayCooldownMinutes) => void;
   on_toggle_launch_at_login: (enabled: boolean) => void;
   on_manual_check_updates: () => void;
-  on_open_permissions: () => void;
   on_close: () => void;
 }
 
@@ -42,9 +44,8 @@ export function SettingsModal({
   resolved_scheme,
   theme_preset,
   quota_window,
-  auto_check_quota,
-  auto_check_interval_minutes,
-  safe_mode,
+  auto_refresh_minutes,
+  tray_cooldown_minutes,
   launch_at_login,
   app_version,
   checking_update,
@@ -54,12 +55,10 @@ export function SettingsModal({
   on_change_color_scheme,
   on_change_theme_preset,
   on_change_quota_window,
-  on_toggle_auto_check,
-  on_change_check_interval,
-  on_toggle_safe_mode,
+  on_change_auto_refresh_minutes,
+  on_change_tray_cooldown_minutes,
   on_toggle_launch_at_login,
   on_manual_check_updates,
-  on_open_permissions,
   on_close,
 }: SettingsModalProps) {
   const t = (key: MessageKey, values?: Record<string, string>) => translate(locale, key, values);
@@ -165,26 +164,6 @@ export function SettingsModal({
                 <div className="settings-card-section">
                   <div className="settings-row-split top-aligned">
                     <div className="settings-row-content">
-                      <div className="settings-title-badge-row">
-                        <h3 className="settings-card-title">{t("safe_mode")}</h3>
-                        <span className="settings-badge-recommended">{t("recommended")}</span>
-                      </div>
-                      <p className="settings-card-desc">{t("safe_mode_desc")}</p>
-                    </div>
-                    <label className="toggle-switch">
-                      <input
-                        type="checkbox"
-                        checked={safe_mode}
-                        onChange={(event) => on_toggle_safe_mode(event.target.checked)}
-                      />
-                      <span className="toggle-slider" />
-                    </label>
-                  </div>
-                </div>
-
-                <div className="settings-card-section">
-                  <div className="settings-row-split top-aligned">
-                    <div className="settings-row-content">
                       <h3 className="settings-card-title">{t("launch_at_login")}</h3>
                       <p className="settings-card-desc">{t("launch_at_login_desc")}</p>
                     </div>
@@ -196,41 +175,6 @@ export function SettingsModal({
                       />
                       <span className="toggle-slider" />
                     </label>
-                  </div>
-                </div>
-
-                <div className="settings-card-section">
-                  <div className="settings-row-split top-aligned">
-                    <div className="settings-row-content">
-                      <div className="settings-title-badge-row">
-                        <h3 className="settings-card-title">{t("auto_check_quota")}</h3>
-                        <span className="settings-badge-recommended">{t("recommended")}</span>
-                      </div>
-                      <p className="settings-card-desc">{t("auto_check_quota_desc")}</p>
-                    </div>
-                    <div className="settings-check-controls">
-                      <select
-                        className="settings-interval-select"
-                        aria-label={t("auto_check_interval")}
-                        disabled={!auto_check_quota}
-                        value={auto_check_interval_minutes}
-                        onChange={(event) => on_change_check_interval(Number(event.target.value))}
-                      >
-                        {autoCheckIntervalOptions().map((minutes) => (
-                          <option key={minutes} value={minutes}>
-                            {t("interval_minutes", { minutes: String(minutes) })}
-                          </option>
-                        ))}
-                      </select>
-                      <label className="toggle-switch">
-                        <input
-                          type="checkbox"
-                          checked={auto_check_quota}
-                          onChange={(event) => on_toggle_auto_check(event.target.checked)}
-                        />
-                        <span className="toggle-slider" />
-                      </label>
-                    </div>
                   </div>
                 </div>
 
@@ -253,6 +197,48 @@ export function SettingsModal({
                       >
                         {t("quota_weekly")}
                       </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="settings-card-section">
+                  <div className="settings-row-split">
+                    <div>
+                      <h3 className="settings-card-title">{t("auto_refresh_cli")}</h3>
+                      <p className="settings-card-desc">{t("auto_refresh_cli_desc")}</p>
+                    </div>
+                    <div className="segment">
+                      {AUTO_REFRESH_OPTIONS.map((minutes) => (
+                        <button
+                          key={minutes}
+                          className={auto_refresh_minutes === minutes ? "segment-button active" : "segment-button"}
+                          onClick={() => on_change_auto_refresh_minutes(minutes)}
+                        >
+                          {minutes === 0
+                            ? t("auto_refresh_off")
+                            : t("auto_refresh_minutes", { minutes: String(minutes) })}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="settings-card-section">
+                  <div className="settings-row-split">
+                    <div>
+                      <h3 className="settings-card-title">{t("tray_cooldown")}</h3>
+                      <p className="settings-card-desc">{t("tray_cooldown_desc")}</p>
+                    </div>
+                    <div className="segment">
+                      {TRAY_COOLDOWN_OPTIONS.map((minutes) => (
+                        <button
+                          key={minutes}
+                          className={tray_cooldown_minutes === minutes ? "segment-button active" : "segment-button"}
+                          onClick={() => on_change_tray_cooldown_minutes(minutes)}
+                        >
+                          {t("auto_refresh_minutes", { minutes: String(minutes) })}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -378,16 +364,6 @@ export function SettingsModal({
                 <div className="settings-card-section risk-notice-card">
                   <h3 className="settings-card-title">⚠️ {t("risk_notice_title")}</h3>
                   <p className="settings-card-desc" style={{ marginTop: 6 }}>{t("risk_notice_body")}</p>
-                  <div style={{ marginTop: 10, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <span className="quota-fetched-label">{t("shortcuts_hint")}</span>
-                    <button
-                      type="button"
-                      className="settings-reset-link"
-                      onClick={on_open_permissions}
-                    >
-                      {t("manage_google_permissions")} ↗
-                    </button>
-                  </div>
                 </div>
               </div>
             )}

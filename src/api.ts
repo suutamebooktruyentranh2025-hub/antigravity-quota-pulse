@@ -5,25 +5,9 @@ import { visibleAppVersion } from "./appVersion";
 import type { AccountRecord } from "./filterAccounts";
 
 export interface AccountList {
+  import_warning?: boolean;
   accounts: AccountRecord[];
   current_account_id: string | null;
-  ide_running: boolean;
-}
-
-export interface RefreshAllResult {
-  accounts: AccountRecord[];
-  failed_count: number;
-  error_summary: string | null;
-}
-
-export interface OAuthStart {
-  url: string;
-  browser_opened: boolean;
-}
-
-export interface SwitchPhaseEvent {
-  account_id: string;
-  phase: string;
 }
 
 export interface CommandError {
@@ -44,8 +28,6 @@ const sample_accounts: AccountRecord[] = [
     quota_refreshed_at: "2026-10-09T08:00:00Z",
     created_at: "2026-10-09T08:00:00Z",
     last_used_at: null,
-    needs_relogin: false,
-    last_error: null,
     label: "Work",
     protected: true,
   },
@@ -57,17 +39,16 @@ const sample_accounts: AccountRecord[] = [
     quota_refreshed_at: null,
     created_at: "2026-10-09T08:00:00Z",
     last_used_at: null,
-    needs_relogin: false,
-    last_error: null,
     label: null,
     protected: false,
   },
 ];
 
+let preview_launch_at_login = false;
 let preview_accounts = sample_accounts;
 let preview_current_id: string | null = "sample-pro";
 
-function tauriReady(): boolean {
+export function tauriReady(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
@@ -104,56 +85,22 @@ export async function setUiLocale(locale: string): Promise<void> {
 
 export async function listAccounts(): Promise<AccountList> {
   if (!tauriReady()) {
-    return { accounts: preview_accounts, current_account_id: preview_current_id, ide_running: true };
+    return { accounts: preview_accounts, current_account_id: preview_current_id };
   }
   return invoke<AccountList>("list_accounts");
 }
 
-export async function startOAuthLogin(): Promise<OAuthStart> {
-  if (!tauriReady()) {
-    return { url: "https://accounts.google.com", browser_opened: false };
-  }
-  return invoke<OAuthStart>("start_oauth_login");
+
+export type PendingUsage = { kind: "needs_email"; request: string };
+export type RefreshResult = { kind: "saved"; list: AccountList } | PendingUsage;
+
+export async function readUsage(): Promise<RefreshResult> {
+  if (!tauriReady()) throw "missing_cli";
+  return invoke("read_usage");
 }
 
-export async function finishOAuthLogin(): Promise<AccountRecord> {
-  if (!tauriReady()) {
-    throw new Error("Đăng nhập Google chỉ chạy trong app macOS.");
-  }
-  return invoke<AccountRecord>("finish_oauth_login");
-}
-
-export async function refreshAccount(account_id: string): Promise<AccountRecord> {
-  if (!tauriReady()) {
-    return preview_accounts.find((account) => account.id === account_id) ?? preview_accounts[0];
-  }
-  return invoke<AccountRecord>("refresh_account", { accountId: account_id });
-}
-
-export async function refreshAllAccounts(): Promise<RefreshAllResult> {
-  if (!tauriReady()) {
-    return { accounts: preview_accounts, failed_count: 0, error_summary: null };
-  }
-  return invoke<RefreshAllResult>("refresh_all_accounts");
-}
-
-export async function switchAccount(account_id: string): Promise<AccountRecord> {
-  if (!tauriReady()) {
-    preview_current_id = account_id;
-    const account = preview_accounts.find((item) => item.id === account_id);
-    if (!account) {
-      throw new Error("Không thấy tài khoản.");
-    }
-    return account;
-  }
-  return invoke<AccountRecord>("switch_account", { accountId: account_id });
-}
-
-export async function relaunchAntigravity(): Promise<void> {
-  if (!tauriReady()) {
-    return;
-  }
-  return invoke("relaunch_antigravity");
+export function saveUsage(request: string, email: string): Promise<AccountList> {
+  return invoke("save_usage", { request, email });
 }
 
 export async function deleteAccount(account_id: string): Promise<void> {
@@ -190,88 +137,6 @@ export async function updateAccountMeta(
   });
 }
 
-export async function listenAccountsChanged(handler: () => void): Promise<UnlistenFn> {
-  if (!tauriReady()) {
-    return () => {};
-  }
-  return listen("accounts-changed", () => handler());
-}
-
-export async function listenRefreshingAccount(handler: (accountId: string | null) => void): Promise<UnlistenFn> {
-  if (!tauriReady()) {
-    return () => {};
-  }
-  return listen<string | null>("refreshing-account", (event) => handler(event.payload));
-}
-
-export async function listenOAuthCallback(handler: () => void): Promise<UnlistenFn> {
-  if (!tauriReady()) {
-    return () => {};
-  }
-  return listen("oauth-callback-received", () => handler());
-}
-
-export async function listenSwitchPhase(
-  handler: (event: SwitchPhaseEvent) => void,
-): Promise<UnlistenFn> {
-  if (!tauriReady()) {
-    return () => {};
-  }
-  return listen<SwitchPhaseEvent>("switch-phase", (event) => handler(event.payload));
-}
-
-let preview_auto_check = false;
-
-export async function getAutoCheckQuota(): Promise<boolean> {
-  if (!tauriReady()) {
-    return preview_auto_check;
-  }
-  return invoke<boolean>("get_auto_check_quota");
-}
-
-export async function setAutoCheckQuota(enabled: boolean): Promise<void> {
-  if (!tauriReady()) {
-    preview_auto_check = enabled;
-    return;
-  }
-  return invoke("set_auto_check_quota", { enabled });
-}
-
-let preview_check_interval = 60;
-
-export async function getAutoCheckInterval(): Promise<number> {
-  if (!tauriReady()) {
-    return preview_check_interval;
-  }
-  return invoke<number>("get_auto_check_interval");
-}
-
-export async function setAutoCheckInterval(interval_minutes: number): Promise<number> {
-  if (!tauriReady()) {
-    preview_check_interval = interval_minutes;
-    return preview_check_interval;
-  }
-  return invoke<number>("set_auto_check_interval", { intervalMinutes: interval_minutes });
-}
-
-let preview_safe_mode = true;
-let preview_launch_at_login = false;
-
-export async function getSafeMode(): Promise<boolean> {
-  if (!tauriReady()) {
-    return preview_safe_mode;
-  }
-  return invoke<boolean>("get_safe_mode");
-}
-
-export async function setSafeMode(enabled: boolean): Promise<void> {
-  if (!tauriReady()) {
-    preview_safe_mode = enabled;
-    return;
-  }
-  return invoke("set_safe_mode", { enabled });
-}
-
 export async function getLaunchAtLogin(): Promise<boolean> {
   if (!tauriReady()) {
     return preview_launch_at_login;
@@ -285,14 +150,6 @@ export async function setLaunchAtLogin(enabled: boolean): Promise<boolean> {
     return preview_launch_at_login;
   }
   return invoke<boolean>("set_launch_at_login_enabled", { enabled });
-}
-
-export async function openExternalUrl(url: string): Promise<boolean> {
-  if (!tauriReady()) {
-    window.open(url, "_blank", "noopener,noreferrer");
-    return true;
-  }
-  return invoke<boolean>("open_external_url", { url });
 }
 
 export interface UpdateCheckResult {
@@ -357,4 +214,8 @@ export async function listenUpdateProgress(
     return () => {};
   }
   return listen<UpdateProgress>("update-progress", (event) => handler(event.payload));
+}
+
+export async function listenTrayReopened(handler: () => void): Promise<UnlistenFn> {
+  return listen("tray-reopened", handler);
 }

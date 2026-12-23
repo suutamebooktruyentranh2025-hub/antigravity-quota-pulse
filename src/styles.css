@@ -145,7 +145,10 @@ button, input { font: inherit; }
   to { transform: rotate(360deg); }
 }
 
-.spin-active, .is-loading svg {
+.spin-active,
+.is-loading svg,
+.bento-telemetry-add-btn[aria-busy="true"] > svg,
+.empty-state .action-button[aria-busy="true"] > svg {
   animation: spin-slow 0.8s linear infinite;
   transform-origin: center;
 }
@@ -328,30 +331,6 @@ button, input { font: inherit; }
   font-size: 11px;
   color: var(--muted);
   line-height: 1.3;
-}
-
-.bento-active-actions {
-  display: flex;
-  align-items: center;
-}
-
-.bento-refresh-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--button-line);
-  color: var(--button-text);
-  font-size: 12px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.bento-refresh-btn:hover {
-  background: var(--surface-raised);
-  border-color: var(--accent);
 }
 
 .bento-banners {
@@ -1264,7 +1243,7 @@ button, input { font: inherit; }
   cursor: not-allowed;
 }
 
-.card-button.is-loading:disabled, .action-button.is-loading:disabled, .icon-button.is-loading:disabled, .bento-refresh-btn.is-loading:disabled {
+.card-button.is-loading:disabled, .action-button.is-loading:disabled, .icon-button.is-loading:disabled {
   opacity: 1;
   cursor: wait;
 }
