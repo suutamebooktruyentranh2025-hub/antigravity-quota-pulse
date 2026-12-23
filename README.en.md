@@ -1,6 +1,12 @@
-# Antigravity Switcher
+<p align="center">
+  <img src="src/assets/logo.png" alt="Antigravity Switcher" width="100" height="100" />
+</p>
 
-[Tiếng Việt](README.md) | **English**
+<h1 align="center">Antigravity Switcher</h1>
+
+<p align="center">
+  <a href="README.md"><b>Tiếng Việt</b></a> • <a href="README.en.md"><b>English</b></a>
+</p>
 
 A desktop manager and account switcher for **Antigravity IDE** on macOS and Windows. Monitor model quotas, check account health, and switch Google sessions cleanly from a modern Bento dashboard or the system tray (left-click to open the Dashboard, right-click to switch accounts).
 

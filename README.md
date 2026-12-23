@@ -1,6 +1,12 @@
-# Antigravity Switcher
+<p align="center">
+  <img src="src/assets/logo.png" alt="Antigravity Switcher" width="100" height="100" />
+</p>
 
-**Tiếng Việt** | [English](README.en.md)
+<h1 align="center">Antigravity Switcher</h1>
+
+<p align="center">
+  <a href="README.md"><b>Tiếng Việt</b></a> • <a href="README.en.md"><b>English</b></a>
+</p>
 
 Ứng dụng quản lý và chuyển đổi tài khoản Google cho **Antigravity IDE**, theo dõi hạn mức quota theo thời gian thực và tự động phát hiện tình trạng sức khỏe tài khoản. App chạy nền trên thanh menu (Tray): bấm chuột trái để mở Dashboard, bấm chuột phải để chuyển tài khoản nhanh.
 
