@@ -228,7 +228,7 @@ pub fn check_ide_account_change(app: &AppHandle) {
         store.current_account_id().unwrap_or(None)
     };
     let has_live_token = crate::host::align_store_with_live_session(&state.store).unwrap_or(false);
-    let (changed, notification_msg) = {
+    let (changed, new_current_id, notification_msg) = {
         let Ok(store) = state.store.lock() else {
             return;
         };
@@ -253,9 +253,9 @@ pub fn check_ide_account_change(app: &AppHandle) {
             } else {
                 None
             };
-            (true, msg)
+            (true, current_id, msg)
         } else {
-            (false, None)
+            (false, None, None)
         }
     };
 
@@ -276,6 +276,9 @@ pub fn check_ide_account_change(app: &AppHandle) {
         let _ = app.emit("accounts-changed", ());
         if let Some(msg) = notification_msg {
             crate::notify::send_notification("Antigravity Switcher", &msg);
+        }
+        if let Some(account_id) = new_current_id {
+            spawn_switched_account_refresh(app, account_id);
         }
     } else if ide_changed {
         let _ = app.emit("accounts-changed", ());
@@ -350,6 +353,71 @@ fn run_active_account_refresh(app: &AppHandle, ttl: Option<Duration>) {
         crate::tray::refresh(app);
         let _ = app.emit("accounts-changed", ());
     }
+}
+
+pub fn run_post_switch_refresh_with<FCurrent, FRefresh>(
+    gate: &ActiveRefreshGate,
+    wait_timeout: Duration,
+    mut is_still_current: FCurrent,
+    refresh_fn: FRefresh,
+) -> bool
+where
+    FCurrent: FnMut() -> bool,
+    FRefresh: FnOnce(),
+{
+    let deadline = Instant::now() + wait_timeout;
+    loop {
+        if !is_still_current() {
+            return false;
+        }
+        if let Some(_guard) = gate.try_acquire() {
+            if !is_still_current() {
+                return false;
+            }
+            refresh_fn();
+            return true;
+        }
+        let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+            return false;
+        };
+        if remaining.is_zero() {
+            return false;
+        }
+        if !gate.wait_until_idle(remaining) {
+            return false;
+        }
+    }
+}
+
+pub fn refresh_switched_account(app: &AppHandle, account_id: &str) {
+    let state = app.state::<AppState>();
+    let is_still_current = || {
+        let Ok(store) = state.store.lock() else {
+            return false;
+        };
+        store.current_account_id().ok().flatten().as_deref() == Some(account_id)
+    };
+    run_post_switch_refresh_with(
+        active_refresh_gate(),
+        Duration::from_secs(25),
+        is_still_current,
+        || {
+            let _ = app.emit("refreshing-account", Some(account_id));
+            let refresh_result = apply_quota_refresh(&state.store, account_id);
+            let _ = app.emit("refreshing-account", None::<String>);
+            if refresh_result.is_ok() {
+                crate::tray::refresh(app);
+                let _ = app.emit("accounts-changed", ());
+            }
+        },
+    );
+}
+
+pub fn spawn_switched_account_refresh(app: &AppHandle, account_id: String) {
+    let app_handle = app.clone();
+    std::thread::spawn(move || {
+        refresh_switched_account(&app_handle, &account_id);
+    });
 }
 
 pub fn refresh_current_account_now(app: &AppHandle) {
@@ -512,5 +580,94 @@ mod tests {
         // Clamps safely for short base durations without underflow
         let short = apply_auto_check_jitter(Duration::from_secs(60), 0);
         assert!(short >= Duration::from_secs(60));
+    }
+
+    #[test]
+    fn post_switch_refresh_runs_immediately_when_gate_is_free_and_still_current() {
+        let gate = ActiveRefreshGate::new();
+        let called = std::sync::atomic::AtomicUsize::new(0);
+        let ran = run_post_switch_refresh_with(
+            &gate,
+            Duration::from_secs(1),
+            || true,
+            || {
+                called.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            },
+        );
+        assert!(ran);
+        assert_eq!(called.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn post_switch_refresh_waits_for_in_flight_refresh_then_runs() {
+        let gate = Arc::new(ActiveRefreshGate::new());
+        let guard = gate.try_acquire().expect("initial guard acquired");
+        let called = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+
+        let gate_worker = Arc::clone(&gate);
+        let called_worker = Arc::clone(&called);
+        let handle = std::thread::spawn(move || {
+            run_post_switch_refresh_with(
+                &gate_worker,
+                Duration::from_secs(2),
+                || true,
+                || {
+                    called_worker.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                },
+            )
+        });
+
+        std::thread::sleep(Duration::from_millis(25));
+        assert_eq!(called.load(std::sync::atomic::Ordering::SeqCst), 0);
+        drop(guard);
+
+        assert!(handle.join().unwrap());
+        assert_eq!(called.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn post_switch_refresh_skips_when_account_no_longer_current() {
+        let gate = Arc::new(ActiveRefreshGate::new());
+        let guard = gate.try_acquire().expect("initial guard acquired");
+        let still_current = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let called = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+
+        let gate_worker = Arc::clone(&gate);
+        let current_worker = Arc::clone(&still_current);
+        let called_worker = Arc::clone(&called);
+        let handle = std::thread::spawn(move || {
+            run_post_switch_refresh_with(
+                &gate_worker,
+                Duration::from_secs(2),
+                || current_worker.load(std::sync::atomic::Ordering::SeqCst),
+                || {
+                    called_worker.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                },
+            )
+        });
+
+        std::thread::sleep(Duration::from_millis(25));
+        still_current.store(false, std::sync::atomic::Ordering::SeqCst);
+        drop(guard);
+
+        assert!(!handle.join().unwrap());
+        assert_eq!(called.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn post_switch_refresh_returns_false_on_timeout() {
+        let gate = ActiveRefreshGate::new();
+        let _guard = gate.try_acquire().expect("initial guard acquired");
+        let called = std::sync::atomic::AtomicUsize::new(0);
+        let ran = run_post_switch_refresh_with(
+            &gate,
+            Duration::from_millis(30),
+            || true,
+            || {
+                called.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            },
+        );
+        assert!(!ran);
+        assert_eq!(called.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
 }

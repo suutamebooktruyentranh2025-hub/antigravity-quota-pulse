@@ -374,32 +374,38 @@ pub fn switch_saved_account(app: &AppHandle, account_id: &str) -> Result<Account
             );
         },
     );
-    let mut store = state.store.lock().map_err(|error| error.to_string())?;
-    match switched {
-        Ok(fresh_session) => {
-            if store.read_record(&account_id).is_err() {
-                return Err(format!("Không thấy tài khoản {account_id}."));
+    let switch_result = {
+        let mut store = state.store.lock().map_err(|error| error.to_string())?;
+        match switched {
+            Ok(fresh_session) => {
+                if store.read_record(&account_id).is_err() {
+                    return Err(format!("Không thấy tài khoản {account_id}."));
+                }
+                store.save_refresh_token(&account_id, &fresh_session.refresh_token)?;
+                store.set_current_account(&account_id)
             }
-            store.save_refresh_token(&account_id, &fresh_session.refresh_token)?;
-            store.set_current_account(&account_id)
-        }
-        Err(error) => {
-            let failure_json = switch_error_json(error);
-            let failure_message = serde_json::from_str::<serde_json::Value>(&failure_json)
-                .ok()
-                .and_then(|value| value.get("message").and_then(|item| item.as_str()).map(str::to_string))
-                .unwrap_or_else(|| "Chuyển tài khoản lỗi.".into());
-            let Ok(mut record) = store.read_record(&account_id) else {
-                return Err(failure_json);
-            };
-            if failure_json.contains("\"relogin\"") {
-                record.needs_relogin = true;
+            Err(error) => {
+                let failure_json = switch_error_json(error);
+                let failure_message = serde_json::from_str::<serde_json::Value>(&failure_json)
+                    .ok()
+                    .and_then(|value| value.get("message").and_then(|item| item.as_str()).map(str::to_string))
+                    .unwrap_or_else(|| "Chuyển tài khoản lỗi.".into());
+                let Ok(mut record) = store.read_record(&account_id) else {
+                    return Err(failure_json);
+                };
+                if failure_json.contains("\"relogin\"") {
+                    record.needs_relogin = true;
+                }
+                record.last_error = Some(failure_message);
+                store.save_record(&record)?;
+                Err(failure_json)
             }
-            record.last_error = Some(failure_message);
-            store.save_record(&record)?;
-            Err(failure_json)
         }
+    };
+    if switch_result.is_ok() {
+        crate::scheduler::spawn_switched_account_refresh(app, account_id);
     }
+    switch_result
 }
 
 #[tauri::command(async)]
