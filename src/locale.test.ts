@@ -46,6 +46,8 @@ test("english replaces placeholders and known host messages", () => {
   expect(translate("en", "tray_cooldown")).toBeTruthy();
   expect(translate("vi", "tray_cooldown_desc")).toBeTruthy();
   expect(translate("en", "tray_cooldown_desc")).toBeTruthy();
+  expect(translate("vi", "non_affiliation_notice")).toContain("Google LLC");
+  expect(translate("en", "non_affiliation_notice")).toContain("Google LLC");
   expect(localizeHostMessage("en", "snapshot_io")).toBe("Could not read or save local data.");
   expect(localizeHostMessage("en", "unexpected detail")).toBe("unexpected detail");
 });

@@ -15,38 +15,67 @@ export interface CommandError {
   message: string;
 }
 
+function previewIso(offsetMs: number): string {
+  return new Date(Date.now() + offsetMs).toISOString();
+}
+
 const sample_accounts: AccountRecord[] = [
   {
-    id: "sample-pro",
-    email: "ada@example.com",
+    id: "sample-1",
+    email: "•••••••••••",
     tier: "PRO",
     quota: [
-      { model_name: "Gemini 3 Flash", window: "5h", percent_remaining: 100, reset_at: "2026-10-09T20:00:00Z" },
-      { model_name: "Claude Sonnet 4.6", window: "5h", percent_remaining: 8, reset_at: "2026-10-10T16:00:00Z" },
-      { model_name: "Gemini 3.1 Pro", window: "weekly", percent_remaining: 80, reset_at: "2026-10-16T12:00:00Z" },
+      { model_name: "Gemini 3 Flash", window: "5h", percent_remaining: 100, reset_at: previewIso(-15 * 60_000), pool_group: "Gemini" },
+      { model_name: "Gemini 3.1 Pro", window: "5h", percent_remaining: 100, reset_at: previewIso(-15 * 60_000), pool_group: "Gemini" },
+      { model_name: "Claude Opus 4.6", window: "5h", percent_remaining: 100, reset_at: "", pool_group: "Claude & GPT" },
+      { model_name: "Claude Sonnet 4.6", window: "5h", percent_remaining: 100, reset_at: "", pool_group: "Claude & GPT" },
+      { model_name: "Gemini 3.1 Pro", window: "weekly", percent_remaining: 92, reset_at: previewIso(5 * 24 * 3600_000), pool_group: "Gemini" },
     ],
-    quota_refreshed_at: "2026-10-09T08:00:00Z",
-    created_at: "2026-10-09T08:00:00Z",
-    last_used_at: null,
-    label: "Work",
-    protected: true,
-  },
-  {
-    id: "sample-free",
-    email: "free@example.com",
-    tier: "FREE",
-    quota: [],
-    quota_refreshed_at: null,
-    created_at: "2026-10-09T08:00:00Z",
+    quota_refreshed_at: previewIso(-6 * 3600_000),
+    created_at: previewIso(-7 * 24 * 3600_000),
     last_used_at: null,
     label: null,
     protected: false,
+  },
+  {
+    id: "sample-2",
+    email: "•••••••••••",
+    tier: "PRO",
+    quota: [
+      { model_name: "Gemini 3 Flash", window: "5h", percent_remaining: 95, reset_at: previewIso(116 * 60_000), pool_group: "Gemini" },
+      { model_name: "Gemini 3.1 Pro", window: "5h", percent_remaining: 95, reset_at: previewIso(116 * 60_000), pool_group: "Gemini" },
+      { model_name: "Claude Opus 4.6", window: "5h", percent_remaining: 100, reset_at: "", pool_group: "Claude & GPT" },
+      { model_name: "Claude Sonnet 4.6", window: "5h", percent_remaining: 100, reset_at: "", pool_group: "Claude & GPT" },
+      { model_name: "Gemini 3.1 Pro", window: "weekly", percent_remaining: 84, reset_at: previewIso(4 * 24 * 3600_000), pool_group: "Gemini" },
+    ],
+    quota_refreshed_at: previewIso(-2 * 3600_000),
+    created_at: previewIso(-10 * 24 * 3600_000),
+    last_used_at: null,
+    label: null,
+    protected: false,
+  },
+  {
+    id: "sample-3",
+    email: "•••••••••••",
+    tier: "PRO",
+    quota: [
+      { model_name: "Gemini 3 Flash", window: "5h", percent_remaining: 100, reset_at: previewIso(185 * 60_000), pool_group: "Gemini" },
+      { model_name: "Gemini 3.1 Pro", window: "5h", percent_remaining: 100, reset_at: previewIso(185 * 60_000), pool_group: "Gemini" },
+      { model_name: "Claude Opus 4.6", window: "5h", percent_remaining: 100, reset_at: "", pool_group: "Claude & GPT" },
+      { model_name: "Claude Sonnet 4.6", window: "5h", percent_remaining: 100, reset_at: "", pool_group: "Claude & GPT" },
+      { model_name: "Gemini 3.1 Pro", window: "weekly", percent_remaining: 88, reset_at: previewIso(6 * 24 * 3600_000), pool_group: "Gemini" },
+    ],
+    quota_refreshed_at: previewIso(-60 * 60_000),
+    created_at: previewIso(-14 * 24 * 3600_000),
+    last_used_at: null,
+    label: null,
+    protected: true,
   },
 ];
 
 let preview_launch_at_login = false;
 let preview_accounts = sample_accounts;
-let preview_current_id: string | null = "sample-pro";
+let preview_current_id: string | null = "sample-3";
 
 export function tauriReady(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -67,7 +96,7 @@ export function parseCommandError(error: unknown): CommandError {
 
 export async function readAppVersion(): Promise<string | null> {
   if (!tauriReady()) {
-    return null;
+    return "2.0.0";
   }
   try {
     return visibleAppVersion(await getVersion());

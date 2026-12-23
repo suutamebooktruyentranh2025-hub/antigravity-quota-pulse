@@ -1,3 +1,3 @@
 fn main() {
-    antigravity_switcher_lib::run();
+    antigravity_quota_pulse_lib::run();
 }

@@ -1,22 +1,21 @@
-# Antigravity Switcher v1.1.0
+# QuotaPulse v2.0.0
 
-Phiên bản **v1.1.0** tự động kiểm tra hạn mức ngay sau khi chuyển tài khoản, bảo toàn các lượt làm mới hạn mức đang chờ xử lý khi có thao tác chuyển tài khoản song song, và làm mới biểu tượng chữ A chuẩn Antigravity trên icon ứng dụng lẫn tài liệu.
+Phiên bản **v2.0.0** chuyển hoàn toàn sang mô hình **snapshot cục bộ qua CLI chính thức (`agy usage --json`)**, đổi tên thành **QuotaPulse** với icon độc lập, hiển thị `%quota` trên tray icon, bổ sung cấu hình chu kỳ tự kiểm tra CLI & cooldown mở từ khay, và gia cố bảo mật updater/CSP.
+
+> **Breaking Change:** Không còn chuyển phiên IDE, không đọc kho xác thực IDE và không lưu token OAuth. Dữ liệu `snapshots.sqlite` từ `Antigravity Switcher` được tự động di chuyển một lần sang `QuotaPulse`.
 
 ---
 
-## Điểm mới nổi bật (v1.1.0)
+## Điểm mới nổi bật (v2.0.0)
 
-* **Tự động kiểm tra hạn mức sau khi đổi tài khoản:**
-  * Ngay khi chuyển tài khoản thành công (từ giao diện chính, menu bar tray hoặc phát hiện đổi từ bên ngoài trong Antigravity IDE), backend tự động làm mới hạn mức ở background mà không làm chậm quá trình mở lại IDE.
-  * Tái sử dụng `access_token` vừa làm mới trong cache để tránh thừa một lượt gọi OAuth.
-* **Bảo toàn lượt làm mới & loại bỏ kết quả phiên cũ:**
-  * Giữ lại các lượt làm mới hạn mức đang chờ và bỏ qua kết quả từ phiên cũ khi người dùng đã chuyển sang tài khoản khác.
-* **Icon Antigravity mới & tài liệu song ngữ:**
-  * Phối màu lại biểu tượng chữ A cho toàn bộ icon app/tray trên macOS & Windows và hiển thị trong `README.md` / `README.en.md`.
+* **Kiến trúc Snapshot-only qua Antigravity CLI:** Chỉ dùng `agy usage --json` và `agy login --status`, xóa hoàn toàn code OAuth/endpoint nội bộ cũ và `repo-context.xml`.
+* **Thương hiệu & Icon độc lập:** Đổi tên thành **QuotaPulse** với icon vòng tròn hạn mức + sóng xung độc lập (`#6366f1` → `#8b5cf6` → `#06b6d4`), kèm Non-affiliation Disclaimer rõ ràng trong README và Cài đặt.
+* **Tray `%quota` & Kiểm tra định kỳ tùy chỉnh:** Hiển thị `{pct}%` trên macOS menu bar; tùy chọn tự kiểm tra nền `Tắt / 5p / 10p / 15p / 30p / 60p` (mặc định `30p`) và cooldown mở từ khay `5p / 10p / 15p` (mặc định `5p`).
+* **Bảo mật:** Kiểm tra URL/filename tải cập nhật trong `updater.rs`, bỏ nội suy shell khi relaunch macOS và bật CSP trong `tauri.conf.json`.
 
 ---
 
 ## 📦 Tải về bản cài đặt (Download Installers)
 
-* **macOS (Apple Silicon M1/M2/M3/M4):** `Antigravity Switcher_1.1.0_aarch64.dmg`
-* **Windows (64-bit):** `Antigravity Switcher_1.1.0_x64-setup.exe`
+* **macOS (Apple Silicon M1/M2/M3/M4):** `QuotaPulse_2.0.0_aarch64.dmg`
+* **Windows (64-bit):** `QuotaPulse_2.0.0_x64-setup.exe`

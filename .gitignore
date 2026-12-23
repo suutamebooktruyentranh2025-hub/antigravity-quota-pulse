@@ -8,3 +8,4 @@ src-tauri/gen
 src-tauri/oauth.local
 .agent
 docs
+repo-context.xml

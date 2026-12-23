@@ -130,8 +130,8 @@ export function SettingsModal({
             </nav>
 
             <div className="settings-sidebar-appinfo">
-              <div className="appinfo-name">Antigravity Switcher</div>
-              <div className="appinfo-badge">v{app_version || "0.1.13"} • Stable</div>
+              <div className="appinfo-name">QuotaPulse</div>
+              <div className="appinfo-badge">v{app_version || "2.0.0"} • Stable</div>
             </div>
           </aside>
 
@@ -330,10 +330,10 @@ export function SettingsModal({
                   <div className="settings-about-logo-wrap">
                     <img src={appLogo} alt="Logo" className="settings-about-logo" />
                   </div>
-                  <h3 className="settings-about-name">Antigravity Switcher</h3>
+                  <h3 className="settings-about-name">QuotaPulse</h3>
                   <p className="settings-about-purpose">{t("app_purpose")}</p>
                   <div className="settings-about-version-badge">
-                    {t("current_version_label", { version: app_version || "0.1.13" })}
+                    {t("current_version_label", { version: app_version || "2.0.0" })}
                   </div>
 
                   <div className="settings-about-update-box">
@@ -364,6 +364,7 @@ export function SettingsModal({
                 <div className="settings-card-section risk-notice-card">
                   <h3 className="settings-card-title">⚠️ {t("risk_notice_title")}</h3>
                   <p className="settings-card-desc" style={{ marginTop: 6 }}>{t("risk_notice_body")}</p>
+                  <p className="settings-card-desc" style={{ marginTop: 8 }}>{t("non_affiliation_notice")}</p>
                 </div>
               </div>
             )}

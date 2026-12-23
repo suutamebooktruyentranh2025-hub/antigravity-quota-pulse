@@ -4,7 +4,44 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
 pub const GITHUB_LATEST_API: &str =
-    "https://api.github.com/repos/suutamebooktruyentranh2025-hub/antigravity-switcher/releases/latest";
+    "https://api.github.com/repos/suutamebooktruyentranh2025-hub/antigravity-quota-pulse/releases/latest";
+
+const ALLOWED_RELEASE_DOWNLOAD_PREFIX: &str =
+    "/suutamebooktruyentranh2025-hub/antigravity-quota-pulse/releases/download/";
+
+pub fn validate_download_url(raw_url: &str) -> Result<(), String> {
+    let parsed = reqwest::Url::parse(raw_url)
+        .map_err(|_| "URL tải bản cập nhật không hợp lệ.".to_string())?;
+    if parsed.scheme() != "https" || parsed.host_str() != Some("github.com") {
+        return Err("URL tải bản cập nhật phải thuộc https://github.com.".into());
+    }
+    let path = parsed.path();
+    if !path.starts_with(ALLOWED_RELEASE_DOWNLOAD_PREFIX) || path.contains("..") || raw_url.contains("..") {
+        return Err("URL tải bản cập nhật không thuộc release chính thức của ứng dụng.".into());
+    }
+    Ok(())
+}
+
+pub fn sanitize_download_file_name(file_name: &str) -> Result<String, String> {
+    let trimmed = file_name.trim();
+    if trimmed.is_empty()
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains("..")
+        || trimmed.contains('\0')
+    {
+        return Err("Tên tệp cập nhật không hợp lệ.".into());
+    }
+    let is_plain_name = std::path::Path::new(trimmed)
+        .file_name()
+        .and_then(|name| name.to_str())
+        == Some(trimmed);
+    let lower = trimmed.to_ascii_lowercase();
+    if !is_plain_name || (!lower.ends_with(".dmg") && !lower.ends_with(".exe")) {
+        return Err("Chỉ chấp nhận tệp cài đặt .dmg hoặc .exe.".into());
+    }
+    Ok(trimmed.to_string())
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ReleaseAsset {
@@ -126,7 +163,7 @@ pub fn resolve_download_asset(
 
 pub fn check_for_updates() -> Result<UpdateCheckResult, String> {
     let client = reqwest::blocking::Client::builder()
-        .user_agent("AntigravitySwitcher-Updater/1.0")
+        .user_agent("QuotaPulse-Updater/2.0")
         .timeout(std::time::Duration::from_secs(15))
         .build()
         .map_err(|e| e.to_string())?;
@@ -175,16 +212,18 @@ pub fn download_update(
     download_url: &str,
     file_name: &str,
 ) -> Result<String, String> {
-    let temp_dir = std::env::temp_dir().join("antigravity-switcher-update");
+    validate_download_url(download_url)?;
+    let safe_file_name = sanitize_download_file_name(file_name)?;
+    let temp_dir = std::env::temp_dir().join("quotapulse-update");
     std::fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
-    let dest_path = temp_dir.join(file_name);
+    let dest_path = temp_dir.join(safe_file_name);
 
     if dest_path.exists() {
         let _ = std::fs::remove_file(&dest_path);
     }
 
     let client = reqwest::blocking::Client::builder()
-        .user_agent("AntigravitySwitcher-Updater/1.0")
+        .user_agent("QuotaPulse-Updater/2.0")
         .timeout(std::time::Duration::from_secs(300))
         .build()
         .map_err(|e| e.to_string())?;
@@ -244,7 +283,7 @@ pub fn install_update_and_relaunch(file_path: &str) -> Result<(), String> {
     {
         use std::process::Command;
         let timestamp = chrono::Utc::now().timestamp_millis();
-        let mount_point = format!("/Volumes/AntigravitySwitcherUpdate_{timestamp}");
+        let mount_point = format!("/Volumes/QuotaPulseUpdate_{timestamp}");
 
         let status = Command::new("hdiutil")
             .args(["attach", file_path, "-mountpoint", &mount_point, "-nobrowse", "-quiet"])
@@ -295,14 +334,19 @@ pub fn install_update_and_relaunch(file_path: &str) -> Result<(), String> {
         let _ = Command::new("xattr").args(["-cr", &dest_app]).status();
 
         // Đợi tiến trình hiện tại thoát hoàn toàn rồi mới khởi chạy phiên bản mới qua `open -n`
-        let current_pid = std::process::id();
-        let relaunch_cmd = format!(
-            "nohup sh -c 'while kill -0 {current_pid} 2>/dev/null; do sleep 0.1; done; sleep 0.2; /usr/bin/open -n \"{dest_app}\"' >/dev/null 2>&1 &"
-        );
-
+        let current_pid = std::process::id().to_string();
         let _ = Command::new("sh")
-            .args(["-c", &relaunch_cmd])
-            .status();
+            .args([
+                "-c",
+                "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; sleep 0.2; /usr/bin/open -n \"$2\"",
+                "sh",
+                &current_pid,
+                &dest_app,
+            ])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
 
         std::process::exit(0);
     }
@@ -360,5 +404,46 @@ mod tests {
 
         let win = resolve_download_asset(&assets, "windows", "x86_64").unwrap();
         assert_eq!(win.name, "Antigravity Switcher_0.1.3_x64-setup.exe");
+    }
+
+    #[test]
+    fn test_validate_download_url_restricts_to_repo_releases() {
+        assert!(validate_download_url(
+            "https://github.com/suutamebooktruyentranh2025-hub/antigravity-quota-pulse/releases/download/v2.0.0/QuotaPulse_2.0.0_aarch64.dmg"
+        )
+        .is_ok());
+        assert!(validate_download_url(
+            "http://github.com/suutamebooktruyentranh2025-hub/antigravity-quota-pulse/releases/download/v2.0.0/QuotaPulse_2.0.0_aarch64.dmg"
+        )
+        .is_err());
+        assert!(validate_download_url(
+            "https://evil.example.com/suutamebooktruyentranh2025-hub/antigravity-quota-pulse/releases/download/v2.0.0/app.dmg"
+        )
+        .is_err());
+        assert!(validate_download_url(
+            "https://github.com/suutamebooktruyentranh2025-hub/antigravity-switcher/releases/download/v2.0.0/app.dmg"
+        )
+        .is_err());
+        assert!(validate_download_url(
+            "https://github.com/suutamebooktruyentranh2025-hub/antigravity-quota-pulse/releases/download/v2.0.0/../../evil.dmg"
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn test_sanitize_download_file_name_blocks_traversal_and_bad_extensions() {
+        assert_eq!(
+            sanitize_download_file_name("QuotaPulse_2.0.0_aarch64.dmg").unwrap(),
+            "QuotaPulse_2.0.0_aarch64.dmg"
+        );
+        assert_eq!(
+            sanitize_download_file_name("QuotaPulse_2.0.0_x64-setup.exe").unwrap(),
+            "QuotaPulse_2.0.0_x64-setup.exe"
+        );
+        assert!(sanitize_download_file_name("../evil.dmg").is_err());
+        assert!(sanitize_download_file_name("sub/evil.dmg").is_err());
+        assert!(sanitize_download_file_name("evil\\app.exe").is_err());
+        assert!(sanitize_download_file_name("script.sh").is_err());
+        assert!(sanitize_download_file_name("   ").is_err());
     }
 }

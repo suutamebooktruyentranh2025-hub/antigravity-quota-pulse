@@ -47,10 +47,10 @@ pub fn tray_title_from_snapshots(snapshots: &Snapshots) -> String {
 pub fn tray_tooltip_from_snapshots(snapshots: &Snapshots) -> String {
     match (current_account(snapshots), tray_quota_summary(snapshots)) {
         (Some(account), Some((_, pct))) => {
-            format!("Antigravity Switcher — {} ({pct}%)", account.email)
+            format!("QuotaPulse — {} ({pct}%)", account.email)
         }
-        (Some(account), None) => format!("Antigravity Switcher — {}", account.email),
-        _ => "Antigravity Switcher".to_string(),
+        (Some(account), None) => format!("QuotaPulse — {}", account.email),
+        _ => "QuotaPulse".to_string(),
     }
 }
 
@@ -120,10 +120,17 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         });
     #[cfg(target_os = "macos")]
     {
-        tray = tray.title(tray_title_from_snapshots(&snapshots));
+        let template_icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-template.png"))?;
+        tray = tray
+            .icon(template_icon)
+            .icon_as_template(true)
+            .title(tray_title_from_snapshots(&snapshots));
     }
-    if let Some(icon) = app.default_window_icon() {
-        tray = tray.icon(icon.clone());
+    #[cfg(not(target_os = "macos"))]
+    {
+        if let Some(icon) = app.default_window_icon() {
+            tray = tray.icon(icon.clone());
+        }
     }
     tray.build(app)?;
     Ok(())
@@ -192,7 +199,7 @@ mod tests {
         assert_eq!(tray_title_from_snapshots(&snaps), "97%");
         assert_eq!(
             tray_tooltip_from_snapshots(&snaps),
-            "Antigravity Switcher — ada@example.com (97%)"
+            "QuotaPulse — ada@example.com (97%)"
         );
     }
 
@@ -229,7 +236,7 @@ mod tests {
         let empty = Snapshots::default();
         assert_eq!(tray_quota_summary(&empty), None);
         assert_eq!(tray_title_from_snapshots(&empty), "");
-        assert_eq!(tray_tooltip_from_snapshots(&empty), "Antigravity Switcher");
+        assert_eq!(tray_tooltip_from_snapshots(&empty), "QuotaPulse");
 
         let no_quota = snapshot_with(
             "ada@example.com",
@@ -239,7 +246,7 @@ mod tests {
         assert_eq!(tray_title_from_snapshots(&no_quota), "");
         assert_eq!(
             tray_tooltip_from_snapshots(&no_quota),
-            "Antigravity Switcher — ada@example.com"
+            "QuotaPulse — ada@example.com"
         );
     }
 }

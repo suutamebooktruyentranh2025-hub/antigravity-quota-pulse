@@ -33,5 +33,5 @@ pub fn run() {
             commands::install_update_and_relaunch
         ])
         .run(tauri::generate_context!())
-        .expect("Antigravity Switcher dừng vì lỗi.");
+        .expect("QuotaPulse dừng vì lỗi.");
 }

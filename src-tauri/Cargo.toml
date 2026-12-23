@@ -1,12 +1,12 @@
 [package]
-name = "antigravity-switcher"
-version = "1.1.0"
-description = "Track local Antigravity quota snapshots"
+name = "antigravity-quota-pulse"
+version = "2.0.0"
+description = "Track Antigravity CLI usage snapshots"
 authors = ["javora"]
 edition = "2021"
 
 [lib]
-name = "antigravity_switcher_lib"
+name = "antigravity_quota_pulse_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

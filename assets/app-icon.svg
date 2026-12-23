@@ -1,18 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="56 56 400 400">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="arch" x1="0" y1="1" x2=".55" y2="0">
-      <stop stop-color="#168544"/>
-      <stop offset=".65" stop-color="#34a853"/>
-      <stop offset="1" stop-color="#42b962"/>
+    <linearGradient id="ring" x1="80" y1="400" x2="432" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset="0.52" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#06b6d4"/>
     </linearGradient>
-    <linearGradient id="sweep" x1=".25" y1="1" x2=".65" y2=".15">
-      <stop stop-color="#246aea"/>
-      <stop offset=".55" stop-color="#4285f4"/>
-      <stop offset="1" stop-color="#63a1ff"/>
+    <linearGradient id="pulse" x1="168" y1="262" x2="344" y2="262" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset="0.55" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#06b6d4"/>
     </linearGradient>
   </defs>
-  <rect x="58" y="58" width="396" height="396" rx="90" fill="#fff" stroke="#e6e8ec" stroke-width="4"/>
-  <path fill="url(#arch)" d="M162 232C190 171 221 125 254 125C282 125 307 160 329 199C336 212 326 219 314 225L276 244C265 220 260 211 254 211C244 211 236 237 217 282C159 301 148 274 162 232Z"/>
-  <path fill="url(#arch)" d="M300 309Q333 286 360 264C370 287 380 317 388 341C401 389 341 405 322 361Z"/>
-  <path fill="url(#sweep)" d="M171 213C149 264 155 297 217 280C275 265 380 193 405 196C427 199 328 289 174 380C144 398 109 377 120 339Q140 272 171 213Z"/>
+  <rect x="28" y="28" width="456" height="456" rx="108" fill="#ffffff" stroke="#e6e8ec" stroke-width="6"/>
+  <!-- 270-degree background gauge track (from 135° to 45°) -->
+  <path d="M 155.6 356.4 A 142 142 0 1 1 356.4 356.4"
+        fill="none" stroke="#e9ecf5" stroke-width="34" stroke-linecap="round"/>
+  <!-- Active quota arc (~225° of the 270° track, ending at top-right) -->
+  <path d="M 155.6 356.4 A 142 142 0 1 1 356.4 155.6"
+        fill="none" stroke="url(#ring)" stroke-width="34" stroke-linecap="round"/>
+  <!-- Inner pulse wave -->
+  <path d="M 168 262 L 206 262 L 230 206 L 256 312 L 284 224 L 304 262 L 344 262"
+        fill="none" stroke="url(#pulse)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Gauge tip indicator dot -->
+  <circle cx="356.4" cy="155.6" r="18" fill="#06b6d4" stroke="#ffffff" stroke-width="6"/>
 </svg>
